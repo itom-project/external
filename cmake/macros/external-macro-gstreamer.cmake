@@ -111,17 +111,41 @@ macro(compile_gstreamer)
     -Dtools=disabled)
   endif( WIN32 )
 
+  # Resolve dependencies (glib, pango, cairo, harfbuzz, ...) against vcpkg's
+  # prebuilt MSVC-ABI libraries instead of MSYS2's mismatched-ABI pkg-config,
+  # or Meson's own wrap/source-download fallback. See external/vcpkg.json.
+  # Also put vcpkg's glib host tools (glib-mkenums, glib-genmarshal, ...) and
+  # its runtime DLL dir on PATH: without this, find_program('glib-mkenums')
+  # fails and Meson falls back to building glib as an internal subproject
+  # just to get that tool -- which then collides with the glib-2.0 dependency
+  # already resolved via pkg-config above ("Tried to override dependency
+  # 'glib-2.0' which has already been resolved").
+  # ExternalProject_Add re-splits COMMAND arguments on ";" when it expands
+  # ${GSTREAMER_ENV} below, so every real ";" already inside $ENV{PATH} has
+  # to become the generator-expression placeholder too -- otherwise only
+  # the two separators we add ourselves survive and PATH gets shredded into
+  # dozens of bogus, space-joined argv entries.
+  string(REPLACE ";" "$<SEMICOLON>" GSTREAMER_HOST_PATH "$ENV{PATH}")
+
+  set(GSTREAMER_ENV
+    ${CMAKE_COMMAND} -E env
+    "PATH=${VCPKG_INSTALLED_DIR}/tools/glib$<SEMICOLON>${VCPKG_INSTALLED_DIR}/bin$<SEMICOLON>${GSTREAMER_HOST_PATH}"
+    "PKG_CONFIG=${VCPKG_PKGCONF_EXECUTABLE}"
+    "PKG_CONFIG_PATH=${VCPKG_PKGCONFIG_DIR}"
+    --
+  )
+
   ExternalProject_Add(
     ${proj}
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/gstreamer
     DOWNLOAD_COMMAND ""
-    DEPENDS gstreamer-fetch
+    DEPENDS gstreamer-fetch vcpkg-host
     CONFIGURE_COMMAND
-    ${Meson_EXECUTABLE} setup ${EXTERNAL_BUILD_PREFIX}/${proj} ${EXTERNAL_SOURCE_PREFIX}/gstreamer ${GSTREAMER_ARGS}
+    ${GSTREAMER_ENV} ${Meson_EXECUTABLE} setup ${EXTERNAL_BUILD_PREFIX}/${proj} ${EXTERNAL_SOURCE_PREFIX}/gstreamer ${GSTREAMER_ARGS}
     BUILD_COMMAND
-      ${Meson_EXECUTABLE} compile -C ${EXTERNAL_BUILD_PREFIX}/${proj}
+      ${GSTREAMER_ENV} ${Meson_EXECUTABLE} compile -C ${EXTERNAL_BUILD_PREFIX}/${proj}
     INSTALL_COMMAND
-      ${Meson_EXECUTABLE} install -C ${EXTERNAL_BUILD_PREFIX}/${proj} --destdir ${EXTERNAL_INSTALL_PREFIX}/${proj}
+      ${GSTREAMER_ENV} ${Meson_EXECUTABLE} install -C ${EXTERNAL_BUILD_PREFIX}/${proj} --destdir ${EXTERNAL_INSTALL_PREFIX}/${proj}
     )
 
   #add_to_env(${proj}/lib/x86_64-linux-gnu)

@@ -76,10 +76,8 @@ set(EXTERNAL_QT_MODULES
   qtquickeffectmaker
 )
 
-
 #BOOST
 list(JOIN EXTERNAL_BOOST_FIND_COMPONENTS ", " EXTERNAL_BOOST_MODULES)
-
 
 #VTK
 set(VTK_MODULE_DEFAULTS
@@ -100,7 +98,6 @@ set(VTK_MODULE_DEFAULTS
   -DModule_vtkRenderingCore:BOOL=ON
   -DModule_vtkRenderingFreeType:BOOL=ON
 )
-
 
 #PCL
 set(PCL_MODULE_DEFAULTS

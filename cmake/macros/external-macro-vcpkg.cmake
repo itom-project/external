@@ -1,0 +1,69 @@
+# - itom software -
+# URL: http://www.uni-stuttgart.de/ito
+# Copyright (C) 2023, Institut fuer Technische Optik (ITO),
+# Universitaet Stuttgart, Germany
+#
+# itom is free software; you can redistribute it and/or modify it
+# under the terms of the GNU Library General Public Licence as published by
+# the Free Software Foundation; either version 2 of the Licence, or (at
+# your option) any later version.
+#
+# itom is distributed in the hope that it will be useful, but
+# WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Library
+# General Public Licence for more details.
+#
+# You should have received a copy of the GNU Library General Public License
+# along with itom. If not, see <http://www.gnu.org/licenses/>.
+
+#
+# vcpkg fetch
+#
+# Provides prebuilt, MSVC-ABI libraries for dependencies that GStreamer's Meson
+# build would otherwise download and compile from source (see fetch_gstreamer/
+# compile_gstreamer in external-macro-gstreamer.cmake). See external/vcpkg.json
+# for the exact port list and why a few dependencies (libsoup, lame, dv) are
+# deliberately left out of it.
+#
+macro(fetch_vcpkg)
+  ExternalProject_Add(
+    vcpkg-fetch
+    SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/vcpkg
+    GIT_REPOSITORY ${EXTERNAL_REPO_VCPKG}
+    GIT_TAG ${EXTERNAL_VERSION_VCPKG}
+    GIT_SHALLOW TRUE
+    GIT_PROGRESS TRUE
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND ""
+    INSTALL_COMMAND ""
+  )
+endmacro()
+
+#
+# vcpkg compile (bootstrap + manifest install)
+#
+macro(compile_vcpkg)
+  set(proj vcpkg-host)
+
+  set(VCPKG_TRIPLET x64-windows)
+  set(VCPKG_INSTALLED_DIR ${EXTERNAL_INSTALL_PREFIX}/${proj}/vcpkg_installed/${VCPKG_TRIPLET} CACHE PATH "vcpkg manifest install output" FORCE)
+  set(VCPKG_PKGCONFIG_DIR ${VCPKG_INSTALLED_DIR}/lib/pkgconfig CACHE PATH "vcpkg pkgconfig directory" FORCE)
+  set(VCPKG_PKGCONF_EXECUTABLE ${VCPKG_INSTALLED_DIR}/tools/pkgconf/pkgconf.exe CACHE FILEPATH "vcpkg-provided pkgconf executable" FORCE)
+
+  ExternalProject_Add(
+    ${proj}
+    SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/vcpkg
+    DOWNLOAD_COMMAND ""
+    DEPENDS vcpkg-fetch
+    CONFIGURE_COMMAND
+      ${EXTERNAL_SOURCE_PREFIX}/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+    BUILD_COMMAND
+      ${EXTERNAL_SOURCE_PREFIX}/vcpkg/vcpkg.exe install
+        --triplet ${VCPKG_TRIPLET}
+        --x-manifest-root=${CMAKE_CURRENT_SOURCE_DIR}/external
+        --x-install-root=${EXTERNAL_INSTALL_PREFIX}/${proj}/vcpkg_installed
+        --x-buildtrees-root=${EXTERNAL_BUILD_PREFIX}/${proj}/buildtrees
+        --downloads-root=${EXTERNAL_BUILD_PREFIX}/${proj}/downloads
+    INSTALL_COMMAND ""
+  )
+endmacro()

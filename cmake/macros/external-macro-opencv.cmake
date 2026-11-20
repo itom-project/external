@@ -40,6 +40,14 @@ macro(compile_opencv)
   set(proj opencv-host)
   #set(CMAKE_MACOSX_RPATH 1)
 
+  if(WIN32)
+    set(OPENCV_GSTREAMER_PKGCONFIG_DIR "${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig")
+    set(OPENCV_PKG_CONFIG_SEP "$<SEMICOLON>")
+  else()
+    set(OPENCV_GSTREAMER_PKGCONFIG_DIR "${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/x86_64-linux-gnu/pkgconfig")
+    set(OPENCV_PKG_CONFIG_SEP ":")
+  endif()
+
   set(EXTERNAL_ARGS_OPENCV
     ${ep_common_args}
     -DBUILD_DOCS:BOOL=OFF
@@ -57,6 +65,13 @@ macro(compile_opencv)
     -DWITH_GSTREAMER:BOOL=ON
     -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/opencv-host
     -DfPIC:BOOL=ON
+    # On Windows, OpenCV's own install step otherwise generates a "Windows pack" style
+    # OpenCVConfig.cmake at the install root (expecting a <prefix>/x64/vcNN/lib layout for
+    # prebuilt multi-compiler SDK zips). That file shadows the real, functional
+    # OpenCVConfig.cmake installed under lib/ and makes find_package(OpenCV) report
+    # "Found OpenCV Windows Pack but it has no binaries compatible with your configuration."
+    # Skipping it leaves only the working lib/OpenCVConfig.cmake in place.
+    -DOPENCV_SKIP_CMAKE_ROOT_CONFIG:BOOL=ON
   )
 
   ExternalProject_Add(
@@ -65,13 +80,13 @@ macro(compile_opencv)
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     DOWNLOAD_COMMAND ""
     DEPENDS ${EXTERNAL_DEPENDENCY_OPENCV}
-    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig:${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/x86_64-linux-gnu/pkgconfig
+    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig${OPENCV_PKG_CONFIG_SEP}${OPENCV_GSTREAMER_PKGCONFIG_DIR}"
                       ${CMAKE_COMMAND} ${EXTERNAL_ARGS_OPENCV} ${EXTERNAL_SOURCE_PREFIX}/opencv
     DEPENDS ${EXTERNAL_DEPENDENCY_OPENCV}
     BUILD_COMMAND ${CMAKE_COMMAND} -E echo OpenCV BUILD Step: COMMAND
-                  ${CMAKE_COMMAND} -E env PKG_CONFIG_PATH=${EXTERNAL_INSTALL_PREFIX}/lib/pkgconfig:${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/x86_64-linux-gnu/pkgconfig
-                  ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} -j8
-    INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/${proj}
+                  ${CMAKE_COMMAND} -E env "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig${OPENCV_PKG_CONFIG_SEP}${OPENCV_GSTREAMER_PKGCONFIG_DIR}"
+                  ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE} -j8
+    INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE}
   )
   add_to_env(${proj}/lib)
 endmacro()

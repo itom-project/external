@@ -61,8 +61,7 @@ macro(get_try_run_results_file tag)
   set(try_run_results_file ${try_run_results_${tag_with_underscore}})
 endmacro()
 
-
-
+include(macros/external-macro-vcpkg)
 include(macros/external-macro-ffmpeg)
 include(macros/external-macro-gstreamer)
 include(macros/external-macro-opencv)
@@ -81,7 +80,6 @@ include(macros/external-macro-python)
 include(macros/external-macro-numpy)
 include(macros/external-macro-libusb)
 include(macros/external-macro-genicam)
-
 
 # macro to find programs on the host OS
 macro( find_host_program )

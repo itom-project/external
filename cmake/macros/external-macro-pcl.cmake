@@ -60,7 +60,14 @@ macro(compile_pcl)
       #-DFLANN_INCLUDE_DIR=${EXTERNAL_INSTALL_PREFIX}/flann-host/include
       #-DFLANN_LIBRARY=${EXTERNAL_INSTALL_PREFIX}/flann-host/lib/libflann_cpp_s.a
       -DBOOST_ROOT=${EXTERNAL_INSTALL_PREFIX}/boost-host
+      -DBoost_ROOT=${EXTERNAL_INSTALL_PREFIX}/boost-host
+      -DPCL_BUILD_WITH_BOOST_DYNAMIC_LINKING_WIN32:BOOL=ON
       -DVTK_ROOT=${EXTERNAL_INSTALL_PREFIX}/vtk-host
+      -DWITH_CUDA:BOOL=OFF
+      # outofcore unconditionally links Boost::system, which no longer exists
+      # as a buildable/linkable Boost component (boost::system is header-only
+      # since Boost 1.69); itom has no use for out-of-core octree storage.
+      -DBUILD_outofcore:BOOL=OFF
       -DWITH_PCAP:BOOL=OFF
       -DWITH_OPENGL:BOOL=ON
       -DWITH_OPENMP:BOOL=ON

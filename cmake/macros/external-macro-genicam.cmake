@@ -38,82 +38,44 @@ endmacro()
 macro(compile_genicam)
   set(proj genicam-host)
 
+  set(GENICAM_VERSION_TAG V3_4_2)
 
-  #windows AMD64, IA64, ARM64, EM64T, X86
-  #Appple x86_64, arm64, and powerpc
-  #LINUX alpha,arc,arm,aarch64_be (arm64),aarch64 (arm64),armv8b (arm64 compat),armv8l (arm64 compat),blackfin,c6x,cris,frv,h8300,hexagon,ia64,m32r,m68k,
-  # metag,microblaze,mips (native or compat),mips64 (mips),mn10300,nios2,openrisc,parisc (native or compat),parisc64 (parisc),ppc (powerpc native or compat),ppc64 (powerpc),
-  # ppcle (powerpc native or compat), ppc64le (powerpc), s390 (s390x compat), s390x, score, sh, sh64 (sh), sparc (native or compat), sparc64 (sparc), tile, unicore32
-  # i386 (x86), i686 (x86 compat), x86_64 (x64), xtensa, armv7l (RaspberyPi4 arm32)
-
-  #if patch number 0 then exclude from naming convention
-  set(GENICAM_NAME_TGZ GenICam_V3_4_2-)
-
-    # let the preprocessor know about the system name
-    # https://stackoverflow.com/questions/70475665/what-are-the-possible-values-of-cmake-system-processor
-    # https://stackoverflow.com/questions/45125516/possible-values-for-uname-m/45125525#45125525
-    # https://wiki.debian.org/ArchitectureSpecificsMemo
+  # This project only supports x64 builds (see the hard guard in external_setup.cmake),
+  # so the archive name only needs to be resolved per-OS, not per-architecture.
+  # Archive names as actually shipped in the GenICam_Package zip's "Reference Implementation" folder:
+  #   Linux64_x64_gcc48-{Runtime,SDK}.tgz
+  #   Mac64_Universal_clang140-{Runtime,SDK}.tgz
+  #   Win64_x64_VC141-Release-{Runtime,SDK}.zip
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(GENICAM_OS Linux)
-    
-  set(GENICAM_PROC_LIST_64 "aarch64_be aarch64 ia64 mips64 parisc64 ppc64 ppc64le s390x sh64 sparc64 x86_64")
-  set(GENICAM_PROC_LIST_32 "alpha arc arm armv8b armv8l blackfin c6x cris frv h8300 hexagon m32r m68k metag microblaze mips mn10300 nios2 openrisc parisc ppc ppcle score sh sparc tile unicore32 i386 i686 xtensa armv7l")
-
-    string(REGEX MATCH ${CMAKE_HOST_SYSTEM_PROCESSOR} GENICAM_PROC_MATCH ${GENICAM_PROC_LIST_64})
-    message(STATUS "GENICAM_PROC_MATCH: ${GENICAM_PROC_MATCH}")
+    set(GENICAM_ARCHIVE_TAG Linux64_x64_gcc48)
+    set(GENICAM_ARCHIVE_EXT tgz)
   elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    set(GENICAM_OS Mac)
-    set(GENICAM_PROC_LIST_64 "x86_64, arm64")
-    set(GENICAM_PROC_LIST_32 "powerpc")
-  
+    set(GENICAM_ARCHIVE_TAG Mac64_Universal_clang140)
+    set(GENICAM_ARCHIVE_EXT tgz)
   elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    set(GENICAM_OS Win)
-    set(GENICAM_PROC_LIST_64 "AMD64 IA64 ARM64 EM64T")
-    set(GENICAM_PROC_LIST_32 "X86")
-    string(REGEX MATCH ${CMAKE_HOST_SYSTEM_PROCESSOR} GENICAM_PROC_MATCH ${GENICAM_PROC_LIST_64})
-    message(STATUS "GENICAM_PROC_MATCH: ${GENICAM_PROC_MATCH}")
+    set(GENICAM_ARCHIVE_TAG Win64_x64_VC141-Release)
+    set(GENICAM_ARCHIVE_EXT zip)
+  else()
+    message(FATAL_ERROR "GenICam: unsupported CMAKE_SYSTEM_NAME '${CMAKE_SYSTEM_NAME}'")
+  endif()
 
-  endif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(GENICAM_NAME_PREFIX GenICam_${GENICAM_VERSION_TAG}-${GENICAM_ARCHIVE_TAG})
+  set(GENICAM_RUNTIME_ARCHIVE ${GENICAM_NAME_PREFIX}-Runtime.${GENICAM_ARCHIVE_EXT})
+  set(GENICAM_SDK_ARCHIVE ${GENICAM_NAME_PREFIX}-SDK.${GENICAM_ARCHIVE_EXT})
 
-  #[[
-  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(GENICAM_BITSIZE 64)
-  elseif(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(GENICAM_BITSIZE 32)
-  endif(CMAKE_SIZEOF_VOID_P EQUAL 8)
-
-  if(NOT APPLE)
-    set(GENICAM_ARCH_REGEX "^.*-march[= ]([^ ]+).*$")
-    string(REGEX MATCH "${GENICAM_ARCH_REGEX}" GENICAM_ARCH_MATCH ${CMAKE_C_FLAGS} ${CMAKE_CXX_FLAGS})
-    if (GENICAM_ARCH_MATCH)
-        string(REGEX REPLACE "${GENICAM_ARCH_REGEX}" "\\1" GENICAM_ARCH ${CMAKE_C_FLAGS} ${CMAKE_CXX_FLAGS})
-    else()
-        set(GENICAM_ARCH ${CMAKE_HOST_SYSTEM_PROCESSOR})
-    endif()
-  elseif(APPLE)
-    set(GENICAM_ARCH ${OSX_ARCHITECTURES})
-  endif(NOT APPLE)
-  ]]
-
-  set(GENICAM_RUNTIME_TGZ GenICam_V3_4_1_1-Linux64_x64_gcc48-Runtime.tgz)
-  set(GENICAM_SDK_TGZ GenICam_V3_4_1_1-Linux64_x64_gcc48-SDK.tgz)
-  
   ExternalProject_Add(
     ${proj}
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/genicam
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/genicam-host
     DOWNLOAD_COMMAND ""
     DEPENDS genicam-fetch
-    #CMAKE_ARGS
-    #  -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND ${CMAKE_COMMAND} -E tar xfz "${EXTERNAL_SOURCE_PREFIX}/genicam/Reference Implementation/${GENICAM_RUNTIME_TGZ}"
-    COMMAND ${CMAKE_COMMAND} -E tar xfz "${EXTERNAL_SOURCE_PREFIX}/genicam/Reference Implementation/${GENICAM_SDK_TGZ}"
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E tar xf "${EXTERNAL_SOURCE_PREFIX}/genicam/Reference Implementation/${GENICAM_RUNTIME_ARCHIVE}"
+    COMMAND ${CMAKE_COMMAND} -E tar xf "${EXTERNAL_SOURCE_PREFIX}/genicam/Reference Implementation/${GENICAM_SDK_ARCHIVE}"
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${EXTERNAL_BUILD_PREFIX}/genicam-host/ ${EXTERNAL_INSTALL_PREFIX}/genicam-host
-    #INSTALL_COMMAND ${CMAKE_COMMAND} -E tar xfz "${EXTERNAL_SOURCE_PREFIX}/genicam/Reference Implementation/${GENICAM_SDK_TGZ}"
   )
   #add_to_env(${proj}/lib)
   #force_build(${proj})
-  
+
 endmacro()
