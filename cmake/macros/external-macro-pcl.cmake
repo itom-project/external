@@ -1,20 +1,20 @@
-# - mulitpoint software - 
+# - itom software - 
 # URL: http://www.uni-stuttgart.de/ito
 # Copyright (C) 2023, Institut fuer Technische Optik (ITO),
 # Universitaet Stuttgart, Germany
 #
-# mulitpoint is free software; you can redistribute it and/or modify it
+# itom is free software; you can redistribute it and/or modify it
 # under the terms of the GNU Library General Public Licence as published by
 # the Free Software Foundation; either version 2 of the Licence, or (at
 # your option) any later version.
 #
-# mulitpoint is distributed in the hope that it will be useful, but
+# itom is distributed in the hope that it will be useful, but
 # WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Library
 # General Public Licence for more details.
 #
 # You should have received a copy of the GNU Library General Public License
-# along with multipoint. If not, see <http://www.gnu.org/licenses/>.
+# along with itom. If not, see <http://www.gnu.org/licenses/>.
 
 #https://pointclouds.org/documentation/tutorials/compiling_pcl_dependencies_windows.html
 
@@ -60,7 +60,14 @@ macro(compile_pcl)
       #-DFLANN_INCLUDE_DIR=${EXTERNAL_INSTALL_PREFIX}/flann-host/include
       #-DFLANN_LIBRARY=${EXTERNAL_INSTALL_PREFIX}/flann-host/lib/libflann_cpp_s.a
       -DBOOST_ROOT=${EXTERNAL_INSTALL_PREFIX}/boost-host
+      -DBoost_ROOT=${EXTERNAL_INSTALL_PREFIX}/boost-host
+      -DPCL_BUILD_WITH_BOOST_DYNAMIC_LINKING_WIN32:BOOL=ON
       -DVTK_ROOT=${EXTERNAL_INSTALL_PREFIX}/vtk-host
+      -DWITH_CUDA:BOOL=OFF
+      # outofcore unconditionally links Boost::system, which no longer exists
+      # as a buildable/linkable Boost component (boost::system is header-only
+      # since Boost 1.69); itom has no use for out-of-core octree storage.
+      -DBUILD_outofcore:BOOL=OFF
       -DWITH_PCAP:BOOL=OFF
       -DWITH_OPENGL:BOOL=ON
       -DWITH_OPENMP:BOOL=ON

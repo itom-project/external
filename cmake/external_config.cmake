@@ -27,12 +27,12 @@ set_property(DIRECTORY PROPERTY EP_BASE ${base})
 # and makes sure that the variable appears in the cache
 macro(set_default_build_type build_type)
   if(NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE ${EXTERNAL_BUILD_TYPE})
+    set(CMAKE_BUILD_TYPE ${build_type})
   endif()
   set(CMAKE_BUILD_TYPE ${CMAKE_BUILD_TYPE} CACHE STRING "Build configuration type" FORCE)
 endmacro()
 
-set_default_build_type(release)
+set_default_build_type(Release)
 set(EXTERNAL_BUILD_TYPE ${CMAKE_BUILD_TYPE})
 
 set(EXTERNAL_PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches)
