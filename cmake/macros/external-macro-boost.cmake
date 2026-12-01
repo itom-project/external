@@ -123,8 +123,22 @@ macro(compile_boost)
       : ${PYTHON_ROOT}/libs ;"
     )
 
+    # Derive the Boost toolset from the active MSVC toolset instead of
+    # hardcoding one Visual Studio version (e.g. 143 -> vc143 / msvc-14.3
+    # for VS 2022, 145 -> vc145 / msvc-14.5 for VS 2026).
+    if(MSVC_TOOLSET_VERSION)
+      set(BOOST_MSVC_TOOLSET_VERSION "${MSVC_TOOLSET_VERSION}")
+    else()
+      set(BOOST_MSVC_TOOLSET_VERSION "143")
+    endif()
+    string(SUBSTRING "${BOOST_MSVC_TOOLSET_VERSION}" 0 2 _boost_msvc_major)
+    string(SUBSTRING "${BOOST_MSVC_TOOLSET_VERSION}" 2 1 _boost_msvc_minor)
+    set(BOOST_BOOTSTRAP_TOOLSET "vc${BOOST_MSVC_TOOLSET_VERSION}")
+    set(BOOST_B2_TOOLSET "msvc-${_boost_msvc_major}.${_boost_msvc_minor}")
+    message(STATUS "Boost: using toolset ${BOOST_B2_TOOLSET} (bootstrap ${BOOST_BOOTSTRAP_TOOLSET})")
+
     # Set up arguments for bootstrap.bat
-    set(BOOST_CONFIG_ARGS "vc143" "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host")
+    set(BOOST_CONFIG_ARGS "${BOOST_BOOTSTRAP_TOOLSET}" "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host")
     if(EXTERNAL_BOOST_MODULES)
       string(REPLACE ";" "," BOOST_MODULES_STRING "${EXTERNAL_BOOST_MODULES}")
       list(APPEND BOOST_CONFIG_ARGS "--with-libraries=${BOOST_MODULES_STRING}")
@@ -134,7 +148,7 @@ macro(compile_boost)
       "install"
       "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host"
       # "--user-config=${USER_JAM_PATH}" is intentionally not passed (as before)
-      "toolset=msvc-14.3"
+      "toolset=${BOOST_B2_TOOLSET}"
       "architecture=x86"
       "address-model=64"
       "threading=multi"
