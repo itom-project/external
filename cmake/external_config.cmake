@@ -22,6 +22,15 @@ include(ExternalProject)
 
 set(base "${CMAKE_BINARY_DIR}/external")
 set_property(DIRECTORY PROPERTY EP_BASE ${base})
+# All repositories are pinned to tags: do not run the git update step on every build,
+# otherwise the dependent *-host projects are configured and built again each time.
+# After changing a version in external_versions.cmake, configure once with
+# -DEXTERNAL_UPDATE_DISCONNECTED=OFF (the new tag is not known locally; with
+# CMake >= 3.27 the disconnected update stops with an error), or delete
+# <build>/external/Source/<name>.
+option(EXTERNAL_UPDATE_DISCONNECTED
+    "Do not update the git checkouts of the external projects on every build." ON)
+set_property(DIRECTORY PROPERTY EP_UPDATE_DISCONNECTED ${EXTERNAL_UPDATE_DISCONNECTED})
 
 # This macro sets CMAKE_BUILD_TYPE if it is undefined
 # and makes sure that the variable appears in the cache
@@ -35,7 +44,7 @@ endmacro()
 set_default_build_type(Release)
 set(EXTERNAL_BUILD_TYPE ${CMAKE_BUILD_TYPE})
 
-set(EXTERNAL_PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches)
+set(EXTERNAL_PATCHES ${CMAKE_CURRENT_LIST_DIR}/patches)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 find_package(Git REQUIRED)
@@ -48,6 +57,27 @@ set(EXTERNAL_FLAG_BUILD_COMPLETE TRUE)
 set(EXTERNAL_REBUILD_OPENCV OFF)
 set(EXTERNAL_REBUILD_VTK OFF)
 set(EXTERNAL_REBUILD_PCL OFF)
+
+# Common arguments for all CMake based external projects.
+# CMAKE_POLICY_VERSION_MINIMUM lets CMake >= 4.0 configure projects (eigen 3.4, flann,
+# qhull, ...) that still declare cmake_minimum_required() < 3.5; older CMake ignores it.
+set(EXTERNAL_CMAKE_COMMON_ARGS
+    -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
+    -DCMAKE_POLICY_VERSION_MINIMUM:STRING=3.5
+)
+
+# Make program used for the autotools based projects (FFmpeg, Python) on Unix.
+if(UNIX)
+    find_program(EXTERNAL_MAKE_EXECUTABLE NAMES gmake make)
+endif()
+
+# EXTERNAL_PARALLEL_JOBS (maximum number of parallel jobs of every external build)
+# is defined at the beginning of external_setup.cmake.
+
+# Build command for the CMake based external projects, replacing ExternalProject's
+# default (which ignores any job limit). Works for single- and multi-config generators.
+set(EXTERNAL_CMAKE_BUILD_COMMAND
+    ${CMAKE_COMMAND} --build <BINARY_DIR> --config ${EXTERNAL_BUILD_TYPE} --parallel ${EXTERNAL_PARALLEL_JOBS})
 
 #option(BUILD_ANDROID "Build for Android" OFF)
 #option(BUILD_IOS_DEVICE "Build for iOS device" OFF)

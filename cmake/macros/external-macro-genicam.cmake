@@ -26,9 +26,10 @@ macro(fetch_genicam)
     genicam-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/genicam
     URL ${EXTERNAL_REPO_GENICAM}
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -65,6 +66,11 @@ macro(compile_genicam)
 
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/genicam
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/genicam-host
     DOWNLOAD_COMMAND ""

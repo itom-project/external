@@ -27,6 +27,7 @@ macro(fetch_pcl)
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/pcl
     GIT_REPOSITORY ${EXTERNAL_REPO_PCL}
     GIT_TAG pcl-${EXTERNAL_VERSION_PCL}
+    GIT_SHALLOW TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
     INSTALL_COMMAND ""
@@ -44,18 +45,27 @@ macro(compile_pcl)
   get_try_run_results_file(${proj})
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/pcl
     DOWNLOAD_COMMAND ""
+    BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
     DEPENDS ${EXTERNAL_DEPENDEDCY_PCL}
+    CMAKE_CACHE_ARGS
+      # list valued: must go through the cache args to survive the ';'.
+      # Contains the install trees of eigen, flann, boost, qhull, vtk and qt.
+      -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
     CMAKE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_ARGS}
       -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
-      -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
       #-DBUILD_SHARED_LIBS:BOOL=OFF
       -DBUILD_SHARED_LIBS:BOOL=ON
       #-DPCL_SHARED_LIBS:BOOL=OFF
       -DPCL_SHARED_LIBS:BOOL=ON
       #-DVTK_DIR=${EXTERNAL_INSTALL_PREFIX}/vtk-host/
-      -DEIGEN_INCLUDE_DIR=${EXTERNAL_SOURCE_PREFIX}/eigen
       -DFLANN_ROOT=${EXTERNAL_INSTALL_PREFIX}/flann-host
       #-DFLANN_INCLUDE_DIR=${EXTERNAL_INSTALL_PREFIX}/flann-host/include
       #-DFLANN_LIBRARY=${EXTERNAL_INSTALL_PREFIX}/flann-host/lib/libflann_cpp_s.a
@@ -75,17 +85,9 @@ macro(compile_pcl)
       -DWITH_OPENNI2:BOOL=OFF
       #-DPCAP_INCLUDE_DIR:PATH=${EXTERNAL_INSTALL_PREFIX}/pcap-host/include
       #-DPCAP_LIBRARY:PATH=${EXTERNAL_INSTALL_PREFIX}/pcap-host/lib
-      -DGLEW_INCLUDE_DIR=${EXTERNAL_INSTALL_PREFIX}/glew-host/include
-      -DGLEW_LIBRARY=${EXTERNAL_INSTALL_PREFIX}/glew-host/lib
-      -DQHULL_INCLUDE_DIR=${EXTERNAL_INSTALL_PREFIX}/qhull-host/lib
-      -DQHULL_LIBRARY=${EXTERNAL_INSTALL_PREFIX}/qhull-host/lib
+      # glew-host is not built; qhull is found via QHULL_ROOT / CMAKE_PREFIX_PATH
+      -DQHULL_ROOT:PATH=${EXTERNAL_INSTALL_PREFIX}/qhull-host
       -DWITH_QT:STRING=QT6
-      -DQt6Concurrent_DIR:STRING=${EXTERNAL_INSTALL_PREFIX}/qt-host/lib/cmake/Qt6Concurrent
-      -DQt6CoreTools_DIR:STRING=${EXTERNAL_INSTALL_PREFIX}/qt-host/lib/cmake/Qt6CoreTools
-      -DQt6Core_DIR:STRING=${EXTERNAL_INSTALL_PREFIX}/qt-host/lib/cmake/Qt6Core
-      -DQt6_DIR:STRING=${EXTERNAL_INSTALL_PREFIX}/qt-host/lib/cmake/Qt6
-      -DQTDIR:STRING=${EXTERNAL_INSTALL_PREFIX}/qt-host
-      -DQT_QMAKE_EXECUTABLE:STRING=${EXTERNAL_INSTALL_PREFIX}/qt-host/bin/qmake
       #-C ${try_run_results_file}
   )
   add_to_env(${proj}/lib)

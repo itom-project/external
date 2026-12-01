@@ -59,8 +59,6 @@ endmacro()
 #
 macro(compile_ffmpeg)
   set(proj ffmpeg-host)
-  set(FFMPEG_PRIVATE_LIBRARY_PATH "home/user/local/lib")
-  set(FFMPEG_PRIVATE_PKG_CONFIG "home/user/local/pkgconfig")
 
   if( WIN32 )
     set( FFMPEG_MSYS2_SHELL "C:/msys64/msys2_shell.cmd")  # Or bash.exe from Git
@@ -126,7 +124,7 @@ fi
 
 cd '${FFMPEG_SOURCE_DIR_POSIX}'
 '${FFMPEG_SOURCE_DIR_POSIX}/configure' --prefix='${FFMPEG_INSTALL_DIR_POSIX}' --disable-doc --enable-network --enable-shared --toolchain=msvc \$ASM_FLAG
-\"\$MAKE\" -j install
+\"\$MAKE\" -j${EXTERNAL_PARALLEL_JOBS} install
 ")
     ffmpeg_win_to_msys_path(FFMPEG_BUILD_SH_POSIX "${FFMPEG_BUILD_SH}")
 
@@ -145,6 +143,11 @@ exit /b %ERRORLEVEL%
 
     ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/ffmpeg
     BUILD_IN_SOURCE 1   # Currently only Build in Source is runnig.
     DOWNLOAD_COMMAND ""
@@ -155,50 +158,51 @@ exit /b %ERRORLEVEL%
     )
 
   else( WIN32 )
-  
-    if(NOT (EXISTS ${EXTERNAL_SOURCE_PREFIX}/ffmpeg/config.h))
-      set(FFMPEG_CONFIGURE_SCRIPT ${EXTERNAL_SOURCE_PREFIX}/ffmpeg/configure)
-      set( FFMPEG_CONFIGURE_COMMAND export LD_LIBRARY_PATH=${FFMPEG_PRIVATE_LIBRARY_PATH} PKG_CONFIG_PATH=${FFMPEG_PRIVATE_PKG_CONFIG}/usr/lib/pkgconfig && ${FFMPEG_CONFIGURE_SCRIPT} ${FFMPEG_DEBUG_CONFIGURE_ARGS})
-      set( FFMPEG_BUILD_COMMAND export LD_LIBRARY_PATH=${FFMPEG_PRIVATE_LIBRARY_PATH} PKG_CONFIG_PATH=${FFMPEG_PRIVATE_PKG_CONFIG}/usr/lib/pkgconfig && cmake --build --parallel 8)
-      set( FFMPEG_INSTALL_COMMAND cmake --install ${EXTERNAL_BUILD_PREFIX}/ffmpeg-host )
-      
-      set(FFMPEG_DEBUG_CONFIGURE_ARGS
-        --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj}
-        --enable-x86asm
-        --disable-doc
-        --extra-libs=-lpthread
-        --extra-libs=-ldl
-        --enable-nonfree
-        --enable-pic
-        --enable-shared
-        --enable-static
-        --enable-gpl 
-        --enable-libx264
-        --enable-libx265
-        --disable-avx512
+
+    # Out-of-tree autotools build in ${EXTERNAL_BUILD_PREFIX}/${proj}.
+    # Required system packages (Ubuntu): nasm or yasm, libx264-dev, libx265-dev, libnuma-dev
+    set(FFMPEG_CONFIGURE_ARGS
+      --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      --disable-doc
+      --extra-libs=-lpthread
+      --extra-libs=-ldl
+      --enable-nonfree
+      --enable-pic
+      --enable-shared
+      --enable-static
+      --enable-gpl
+      --enable-libx264
+      --enable-libx265
+      --disable-avx512)
+
+    if(EXTERNAL_BUILD_TYPE STREQUAL "Debug")
+      list(APPEND FFMPEG_CONFIGURE_ARGS
         --disable-optimizations
         --extra-cflags=-g3
         --extra-cflags=-fno-omit-frame-pointer
-        --enable-debug=3
         --extra-cflags=-fno-inline
+        --enable-debug=3
         --disable-stripping)
-    endif(NOT (EXISTS ${EXTERNAL_SOURCE_PREFIX}/ffmpeg/config.h))
-    
+    endif()
+
     ExternalProject_Add(
       ${proj}
+      # Ninja: run the steps in the console pool, i.e. one external project at a
+      # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+      USES_TERMINAL_CONFIGURE 1
+      USES_TERMINAL_BUILD 1
+      USES_TERMINAL_INSTALL 1
       SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/ffmpeg
+      BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
       DOWNLOAD_COMMAND ""
       DEPENDS ffmpeg-fetch
-      CONFIGURE_COMMAND ${FFMPEG_CONFIGURE_COMMAND}
-      BUILD_COMMAND ${FFMPEG_BUILD_COMMAND}
-      BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
-      INSTALL_COMMAND ${FFMPEG_INSTALL_COMMAND}
+      CONFIGURE_COMMAND ${EXTERNAL_SOURCE_PREFIX}/ffmpeg/configure ${FFMPEG_CONFIGURE_ARGS}
+      BUILD_COMMAND ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS}
+      INSTALL_COMMAND ${EXTERNAL_MAKE_EXECUTABLE} install
       )
 
-  add_to_env(${proj}/lib)
-  ExternalProject_Add_StepTargets(ffmpeg install)
-  set(EXTERNAL_DEPENDENCY_OPENCV ${EXTERNAL_DEPENDENCY_OPENCV} ffmpeg-install)
-  
+    add_to_env(${proj}/lib)
+
   endif( WIN32 )
 
 endmacro()

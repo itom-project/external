@@ -26,10 +26,11 @@ macro(fetch_vtk)
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/vtk
     GIT_REPOSITORY ${EXTERNAL_REPO_VTK}
     GIT_TAG v${EXTERNAL_VERSION_VTK}
+    GIT_SHALLOW TRUE
     GIT_PROGRESS TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -43,23 +44,31 @@ macro(compile_vtk)
   #message(STATUS "try_run_results_file: ${try_run_results_file}")
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/vtk
     DOWNLOAD_COMMAND ""
+    BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
     DEPENDS ${EXTERNAL_DEPENDEDCY_VTK}
+    CMAKE_CACHE_ARGS
+      # list valued: must go through the cache args to survive the ';'
+      -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
     CMAKE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_ARGS}
       -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
-      -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
       #-DBUILD_SHARED_LIBS:BOOL=OFF
       -DBUILD_SHARED_LIBS:BOOL=ON
       -DBUILD_TESTING:BOOL=OFF
-      -DVTKCompileTools_DIR:PATH=${EXTERNAL_BUILD_PREFIX}/vtk-host
       #-DVTK_USE_CUDA:BOOL=ON
+      # VTK 9 module system: GUISupportQt (QVTKOpenGLNativeWidget) is needed by
+      # itom's vtk3dVisualizer and PCL's visualization with Qt.
       -DVTK_QT_VERSION:STRING=6
-      -DQT_QMAKE_EXECUTABLE:PATH=${EXTERNAL_BUILD_PREFIX}/qt-host/qtbase/bin/qmake
-      #-DVTK_USE_QT:BOOL=ON
-      -DVTK_Group_Qt:BOOL=ON
-      #-DQtDir::PATH=${EXTERNAL_BUILD_PREFIX}/qt-host
-      -DVTK_USE_QVTK_QTOPENGL:BOOL=OFF
+      -DVTK_GROUP_ENABLE_Qt:STRING=YES
+      # Qt Quick integration is not used by itom (and Qt Quick may not be built)
+      -DVTK_MODULE_ENABLE_VTK_GUISupportQtQuick:STRING=NO
       ${VTK_MODULE_DEFAULTS}
       #-C ${try_run_results_file}
     #INSTALL_COMMAND make install

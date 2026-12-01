@@ -23,58 +23,36 @@
 list(JOIN EXTERNAL_FFMEPG_FIND_COMPONENTS ", " EXTERNAL_FFMEPG_MODULES)
 
 #QT
+# Only the Qt repositories (git submodules of qt5.git) that itom, its plugins and
+# designer plugins actually use, plus their mandatory dependencies (Qt 6.12):
+#   qtbase         Core Gui Widgets Concurrent Network Sql Xml PrintSupport
+#                  OpenGL OpenGLWidgets Test
+#   qtsvg          Svg
+#   qttools        UiTools Designer Help LinguistTools
+#   qttranslations Qt's own translations (requires qttools)
+#   qtwebengine    WebEngineWidgets (itom help viewer, plotlyPlot designer plugin),
+#                  only if BUILD_WITH_HELPVIEWER is ON. Since Qt 6.12 it is no longer
+#                  part of qt5.git and is built as separate project qtwebengine-host
+#                  (see external-macro-qt.cmake, EXTERNAL_QT_SEPARATE_WEBENGINE).
+#   qtdeclarative  mandatory dependency of qtwebengine (QtWebEngine requires Qt::Quick)
+#   qtshadertools  provides the 'qsb' tool; without it qtdeclarative does not build
+#                  Qt Quick, and QtWebEngine cannot be configured
+# Keep this list in sync with the itom_find_package_qt(...) calls.
 set(EXTERNAL_QT_MODULES
   qtbase
   qtsvg
-  qtdeclarative
-  qtactiveqt
-  qtmultimedia
   qttools
-  qtxmlpatterns
   qttranslations
-  qtdoc
-  qtrepotools
-  qtqa
-  qtlocation
-  #qtpositioning
-  qtsensors
-  qtsystems
-  qtfeedback
-  qtpim
-  qtconnectivity
-  qtwayland
-  qt3d
-  qtimageformats
-  qtserialbus
-  qtserialport
-  qtwebsockets
-  qtwebchannel
-  qtwebengine
-  qtcanvas3d
-  qtwebview
-  qtcharts
-  qtdatavis3d
-  qtvirtualkeyboard
-  qtgamepad
-  qtscxml
-  qtspeech
-  qtnetworkauth
-  qtremoteobjects
-  qtwebglplugin
-  qtlottie
-  qtquicktimeline
-  qtquick3d
-  qtshadertools
-  qt5compat
-  qtcoap
-  qtmqtt
-  qtopcua
-  qtlanguageserver
-  qthttpserver
-  qtquick3dphysics
-  qtgrpc
-  qtquickeffectmaker
 )
+set(EXTERNAL_QT_SEPARATE_WEBENGINE OFF)
+if(BUILD_WITH_HELPVIEWER)
+  list(APPEND EXTERNAL_QT_MODULES qtshadertools qtdeclarative)
+  if(EXTERNAL_VERSION_QT VERSION_LESS 6.12)
+    list(APPEND EXTERNAL_QT_MODULES qtwebengine)
+  else()
+    set(EXTERNAL_QT_SEPARATE_WEBENGINE ON)
+  endif()
+endif()
 
 #BOOST
 list(JOIN EXTERNAL_BOOST_FIND_COMPONENTS ", " EXTERNAL_BOOST_MODULES)

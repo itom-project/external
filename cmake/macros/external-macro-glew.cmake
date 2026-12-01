@@ -42,6 +42,11 @@ macro(compile_glew)
 
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/glew
     DOWNLOAD_COMMAND ""
     INSTALL_COMMAND ""
@@ -54,6 +59,7 @@ macro(compile_glew)
       #-DBUILD_SHARED_LIBS:BOOL=OFF
       -DBUILD_SHARED_LIBS:BOOL=ON
       #-DBUILD_TESTING:BOOL=OFF
+    BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
     INSTALL_COMMAND make install
   )
   add_to_env(${proj}/lib)

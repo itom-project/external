@@ -31,7 +31,7 @@ macro(fetch_pcap)
     GIT_PROGRESS TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -43,6 +43,11 @@ macro(compile_pcap)
   set(proj pcap-host)
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/pcap
     DOWNLOAD_COMMAND ""
     DEPENDS pcap-fetch
@@ -51,7 +56,7 @@ macro(compile_pcap)
       #
       #-release
       #-shared
-    BUILD_COMMAND make -j8
+    BUILD_COMMAND make -j${EXTERNAL_PARALLEL_JOBS}
     #INSTALL_COMMAND make install
   )
   add_to_env(${proj}/lib)

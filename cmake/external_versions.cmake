@@ -27,8 +27,15 @@ set(EXTERNAL_VERSION_FFMPEG 5.1.4)
 set(EXTERNAL_VERSION_GSTREAMER 1.22.12)
 # Pinned vcpkg release tag, kept in lockstep with the baseline commit in external/vcpkg-configuration.json
 set(EXTERNAL_VERSION_VCPKG 2025.12.12)
-set(EXTERNAL_VERSION_OPENCV 4.8.1)
-set(EXTERNAL_VERSION_QT 6.5.1)
+# OpenCV: latest 4.x release. OpenCV 5 splits calib3d and drops the remaining C API,
+# which itom and several plugins still use.
+set(EXTERNAL_VERSION_OPENCV 4.14.0)
+# Qt: supported range of itom: Qt 5.11 - 6.12, see itom/AGENTS.md.
+set(EXTERNAL_VERSION_QT 6.12.0)
+# Since Qt 6.12, QtWebEngine has its own release cycle and version numbers
+# (6.<Chromium major>.x). 6.140.0 is built against the Qt 6.12.0 modules.
+# Only used for Qt >= 6.12; for older Qt, qtwebengine is a submodule of qt5.git.
+set(EXTERNAL_VERSION_QTWEBENGINE 6.140.0)
 
 set(EXTERNAL_VERSION_GLEW 2.1.0)
 set(EXTERNAL_VERSION_EIGEN 3.4.0)
@@ -36,7 +43,13 @@ set(EXTERNAL_VERSION_FLANN 1.9.2)
 set(EXTERNAL_VERSION_PCAP 1.10.4)
 set(EXTERNAL_VERSION_QHULL 8.0.2)
 set(EXTERNAL_VERSION_BOOST 1.91.0)
-set(EXTERNAL_VERSION_VTK 9.2.6)
+# VTK: latest release that PCL 1.15.1 supports. VTK >= 9.6 needs PCL changes that are
+# not released yet (only on PCL master, e.g. "Add x11 on linux when vtk 9.6+").
+set(EXTERNAL_VERSION_VTK 9.5.2)
+# PCL: 1.15.1 is the latest release. It does not build pcl_outofcore with Boost >= 1.89
+# (Boost::system), therefore BUILD_outofcore is disabled in external-macro-pcl.cmake.
 set(EXTERNAL_VERSION_PCL 1.15.1)
 
-set(EXTERNAL_VERSION_LIBUSB 1.0.26)
+# libusb-cmake tags are v<libusb version>-<revision>; there is no tag for 1.0.26.
+set(EXTERNAL_VERSION_LIBUSB 1.0.27)
+set(EXTERNAL_TAG_LIBUSB v${EXTERNAL_VERSION_LIBUSB}-1)

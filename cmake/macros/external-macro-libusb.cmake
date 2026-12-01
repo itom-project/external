@@ -26,12 +26,12 @@ macro(fetch_libusb)
     libusb-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/libusb
     GIT_REPOSITORY ${EXTERNAL_REPO_LIBUSB}
-    GIT_TAG v${EXTERNAL_VERSION_LIBUSB}
+    GIT_TAG ${EXTERNAL_TAG_LIBUSB}
     GIT_SHALLOW TRUE
     GIT_PROGRESS TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -44,14 +44,21 @@ macro(compile_libusb)
   
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/libusb
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/libusb-host
     DOWNLOAD_COMMAND ""
+    BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
     DEPENDS libusb-fetch
     PATCH_COMMAND ""
     CMAKE_ARGS
-            -DCMAKE_BUILD_TYPE:STRING=release
+            ${EXTERNAL_CMAKE_COMMON_ARGS}
             -DBUILD_SHARED_LIBS:BOOL=ON
+            -DLIBUSB_BUILD_SHARED_LIBS:BOOL=ON
             -DCMAKE_INSTALL_PREFIX=${EXTERNAL_INSTALL_PREFIX}/libusb-host
     TEST_COMMAND ""
   )

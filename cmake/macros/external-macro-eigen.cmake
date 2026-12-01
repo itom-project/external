@@ -29,9 +29,7 @@ macro(fetch_eigen)
     GIT_PROGRESS TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
-    CMAKE_ARGS
-      -DEIGEN_MPL2_ONLY
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -43,14 +41,20 @@ macro(compile_eigen)
   set(proj eigen-host)
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/eigen
     DOWNLOAD_COMMAND ""
+    BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
     DEPENDS eigen-fetch
     CMAKE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_ARGS}
       -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
-    CONFIGURE_COMMAND
-    BUILD_COMMAND
-    INSTALL_COMMAND cmake --install .
+      -DBUILD_TESTING:BOOL=OFF
+      -DEIGEN_BUILD_DOC:BOOL=OFF
   )
 
   force_build(${proj})

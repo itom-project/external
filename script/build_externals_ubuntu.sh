@@ -1,0 +1,198 @@
+#!/usr/bin/env bash
+#
+# Build the itom external dependencies (Python, FFmpeg, GStreamer, OpenCV, Qt, Eigen,
+# Boost, FLANN, qhull, VTK, PCL, libusb, GenICam) on Ubuntu as part of itomProject.
+#
+# Usage: external/script/build_externals_ubuntu.sh [options]
+# Run with --help for the list of options.
+#
+# Steps:
+#   1. check (and optionally install) the required Ubuntu packages
+#   2. configure itomProject with the external superbuild enabled
+#   3. build all missing external projects
+#   4. configure again, to verify that all externals are found now
+#
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"   # itomProject root
+BUILD_DIR="$(dirname "${SOURCE_DIR}")/build/itomProject"
+BUILD_TYPE="Release"
+JOBS="$(nproc)"
+HELPVIEWER="ON"
+INSTALL_DEPS=0
+CHECK_ONLY=0
+GENERATOR=""
+
+# ---------------------------------------------------------------------------------------
+# Required Ubuntu packages (keep in sync with external/README.md)
+# ---------------------------------------------------------------------------------------
+PKGS_TOOLS=(build-essential meson ninja-build pkg-config nasm flex bison)
+PKGS_FFMPEG=(libx264-dev libx265-dev libnuma-dev)
+PKGS_FLANN=(liblz4-dev)
+PKGS_LIBUSB=(libudev-dev)
+PKGS_PYTHON_BOOST=(zlib1g-dev libssl-dev libffi-dev libbz2-dev liblzma-dev libzstd-dev
+    libsqlite3-dev libreadline-dev uuid-dev)
+PKGS_QT=(libglib2.0-dev libfontconfig1-dev libfreetype-dev libdbus-1-dev
+    libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev libxt-dev
+    libxcb1-dev libxcb-cursor-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev
+    libxcb-shm0-dev libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev
+    libxcb-randr0-dev libxcb-render-util0-dev libxcb-util-dev libxcb-xinerama0-dev
+    libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev
+    libgl1-mesa-dev libegl1-mesa-dev libglu1-mesa-dev libdrm-dev libgbm-dev)
+PKGS_WEBENGINE=(gperf nodejs python3-html5lib libnss3-dev libxshmfence-dev libxkbfile-dev
+    libxcomposite-dev libxdamage-dev libxrandr-dev libxtst-dev libxss-dev libasound2-dev
+    libpulse-dev libcups2-dev libpci-dev libxcb-dri3-dev libxcursor-dev)
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") [options]
+
+Options:
+  -s, --source DIR       itomProject source directory (default: ${SOURCE_DIR})
+  -b, --build DIR        build directory (default: ${BUILD_DIR})
+  -t, --build-type TYPE  Release or Debug (default: ${BUILD_TYPE})
+  -j, --jobs N           maximum number of parallel jobs of every external build
+                         (EXTERNAL_PARALLEL_JOBS, default: ${JOBS} = number of cores).
+                         QtWebEngine needs about 2-4 GB RAM per job, so choose a lower value
+                         on machines with little memory, e.g. RAM in GB / 4.
+      --no-helpviewer    build Qt without QtWebEngine (sets BUILD_WITH_HELPVIEWER=OFF and
+                         PLUGIN_plotlyPlot=OFF); much faster and less memory hungry
+  -G, --generator NAME   CMake generator (default: CMake's default, e.g. "Unix Makefiles")
+      --install-deps     install missing Ubuntu packages with 'sudo apt install'
+      --check-deps       only check the required Ubuntu packages and exit
+  -h, --help             show this help
+EOF
+}
+
+die() {
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+is_positive_int() {
+    [[ "$1" =~ ^[1-9][0-9]*$ ]]
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -s|--source) SOURCE_DIR="$2"; shift 2 ;;
+        -b|--build) BUILD_DIR="$2"; shift 2 ;;
+        -t|--build-type) BUILD_TYPE="$2"; shift 2 ;;
+        -j|--jobs) JOBS="$2"; shift 2 ;;
+        --no-helpviewer) HELPVIEWER="OFF"; shift ;;
+        -G|--generator) GENERATOR="$2"; shift 2 ;;
+        --install-deps) INSTALL_DEPS=1; shift ;;
+        --check-deps) CHECK_ONLY=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage; die "unknown option '$1'" ;;
+    esac
+done
+
+[[ ${EUID} -ne 0 ]] || die "do not run this script as root (or with sudo); it calls sudo only \
+for 'apt-get install' (--install-deps). A root-owned build directory can be fixed with
+  sudo chown -R \$(id -un):\$(id -gn) <build directory>"
+is_positive_int "${JOBS}" || die "--jobs must be a positive integer, got '${JOBS}'"
+[[ -f "${SOURCE_DIR}/CMakeLists.txt" && -d "${SOURCE_DIR}/external" ]] \
+    || die "'${SOURCE_DIR}' is not the itomProject source directory"
+
+# ---------------------------------------------------------------------------------------
+# 1. Ubuntu packages
+# ---------------------------------------------------------------------------------------
+PACKAGES=("${PKGS_TOOLS[@]}" "${PKGS_FFMPEG[@]}" "${PKGS_FLANN[@]}" "${PKGS_LIBUSB[@]}"
+    "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}")
+if [[ "${HELPVIEWER}" == "ON" ]]; then
+    PACKAGES+=("${PKGS_WEBENGINE[@]}")
+fi
+
+for tool in cmake git python3; do
+    command -v "${tool}" >/dev/null 2>&1 || die "'${tool}' not found (e.g. sudo apt install ${tool})"
+done
+
+MISSING=()
+for pkg in "${PACKAGES[@]}"; do
+    if ! dpkg-query -W -f='${Status}' "${pkg}" 2>/dev/null | grep -q "install ok installed"; then
+        MISSING+=("${pkg}")
+    fi
+done
+
+if [[ ${#MISSING[@]} -gt 0 ]]; then
+    echo "Missing Ubuntu packages (${#MISSING[@]}):"
+    printf '  %s\n' "${MISSING[@]}"
+    if [[ ${INSTALL_DEPS} -eq 1 && ${CHECK_ONLY} -eq 0 ]]; then
+        sudo apt-get update
+        sudo apt-get install -y "${MISSING[@]}"
+    else
+        echo
+        echo "Install them with:"
+        echo "  sudo apt install -y ${MISSING[*]}"
+        echo "or re-run this script with --install-deps."
+        exit 1
+    fi
+else
+    echo "All required Ubuntu packages are installed."
+fi
+
+if [[ ${CHECK_ONLY} -eq 1 ]]; then
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------------------
+# 2. Configure
+# ---------------------------------------------------------------------------------------
+CMAKE_ARGS=(
+    -S "${SOURCE_DIR}"
+    -B "${BUILD_DIR}"
+    -DCMAKE_BUILD_TYPE="${BUILD_TYPE}"
+    -DBUILD_QTVERSION=Qt6
+    -DENABLE_ITOM_EXTERNAL=ON
+    -DBUILD_ITOM_EXTERNAL=ON
+    -DEXTERNAL_PARALLEL_JOBS="${JOBS}"
+    -DBUILD_WITH_HELPVIEWER="${HELPVIEWER}"
+)
+if [[ "${HELPVIEWER}" == "OFF" ]]; then
+    CMAKE_ARGS+=(-DPLUGIN_plotlyPlot=OFF)
+fi
+if [[ -n "${GENERATOR}" ]]; then
+    CMAKE_ARGS+=(-G "${GENERATOR}")
+fi
+
+mkdir -p "${BUILD_DIR}"
+LOG_DIR="${BUILD_DIR}/external-logs"
+mkdir -p "${LOG_DIR}"
+
+echo
+echo "=== Configuring (log: ${LOG_DIR}/configure.log)"
+cmake "${CMAKE_ARGS[@]}" 2>&1 | tee "${LOG_DIR}/configure.log"
+
+# ---------------------------------------------------------------------------------------
+# 3. Build the external projects
+# ---------------------------------------------------------------------------------------
+# Each external project already uses EXTERNAL_PARALLEL_JOBS jobs itself, so the top level
+# build runs the projects one after another (--parallel 1);
+# otherwise e.g. Qt and VTK would compile at the same time with all cores each.
+echo
+echo "=== Building externals (log: ${LOG_DIR}/build.log)"
+START=$(date +%s)
+cmake --build "${BUILD_DIR}" --config "${BUILD_TYPE}" --parallel 1 2>&1 | tee "${LOG_DIR}/build.log"
+END=$(date +%s)
+echo "Build time: $(( (END - START) / 3600 ))h $(( (END - START) % 3600 / 60 ))min"
+
+# ---------------------------------------------------------------------------------------
+# 4. Configure again: all externals must be found now
+# ---------------------------------------------------------------------------------------
+echo
+echo "=== Verifying (log: ${LOG_DIR}/verify.log)"
+cmake "${CMAKE_ARGS[@]}" > "${LOG_DIR}/verify.log" 2>&1 || true
+grep -E 'v[0-9.]+: (yes|no)$|: disabled' "${LOG_DIR}/verify.log" || true
+
+if grep -qE '^-- .*v[0-9.]+: no$' "${LOG_DIR}/verify.log"; then
+    echo
+    echo "Some externals are still missing, see ${LOG_DIR}/verify.log." >&2
+    exit 1
+fi
+
+echo
+echo "All externals are built and installed in ${BUILD_DIR}/external/Install."
+echo "Before running itom, add their libraries to the library path:"
+echo "  source ${BUILD_DIR}/external/itom_external_env.sh"

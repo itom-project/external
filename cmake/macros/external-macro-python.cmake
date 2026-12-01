@@ -31,7 +31,7 @@ macro(fetch_python)
     GIT_PROGRESS TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -42,18 +42,19 @@ endmacro()
 macro(compile_python)
 
   # Python Cofigure Command
-  set( Python_Cofigure_Command )
+  set( Python_Configure_Command )
   set( Python_Build_Command )
   set( Python_Install_Command )
   if( UNIX )
-    set( Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/configure --prefix ${EXTERNAL_INSTALL_PREFIX}/python-host --enable-optimizations)
-    set( Python_Build_Command cmake --build --parallel 8)
-    set( Python_Install_Command cmake --install . )
+    # CPython is an autotools project: configure + make (out-of-tree in BINARY_DIR)
+    set( Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/configure --prefix=${EXTERNAL_INSTALL_PREFIX}/python-host --enable-optimizations)
+    set( Python_Build_Command ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS})
+    set( Python_Install_Command ${EXTERNAL_MAKE_EXECUTABLE} install )
   else()
     if( WIN32 )
       set( Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/PCbuild/build.bat)
-      set( Python_Build_Command cmake -E echo "Skipping build step." )
-      set( Python_Install_Command cmake -E echo "Skipping install step." )
+      set( Python_Build_Command ${CMAKE_COMMAND} -E echo "Skipping build step." )
+      set( Python_Install_Command ${CMAKE_COMMAND} -E echo "Skipping install step." )
     endif()
   endif()
 
@@ -61,6 +62,11 @@ macro(compile_python)
   set(proj python-host)
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/python
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/python-host
     DOWNLOAD_COMMAND ""

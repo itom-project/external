@@ -25,9 +25,10 @@ macro(fetch_boost)
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/boost
     GIT_REPOSITORY ${EXTERNAL_REPO_BOOST}
     GIT_TAG boost-${EXTERNAL_VERSION_BOOST}
+    GIT_SHALLOW TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -67,26 +68,23 @@ endfunction()
 macro(compile_boost)
   set(proj boost-host)
 
-  if(NOT DEFINED EXTERNAL_MSYS2_ROOT)
-    set(EXTERNAL_MSYS2_ROOT "C:/msys64")
-  endif()
-  _strip_root_from_env_var(PATH "${EXTERNAL_MSYS2_ROOT}" BOOST_BUILD_ENV_PATH)
-  _strip_root_from_env_var(INCLUDE "${EXTERNAL_MSYS2_ROOT}" BOOST_BUILD_ENV_INCLUDE)
-  _strip_root_from_env_var(LIB "${EXTERNAL_MSYS2_ROOT}" BOOST_BUILD_ENV_LIB)
-
   # Boost Bootstrap Configuration
   set( Boost_Bootstrap_Command )
   if( UNIX )
-    set(Boost_Env_Wrapper
-      ${CMAKE_COMMAND} -E env
-      "PATH=${BOOST_BUILD_ENV_PATH}"
-      "INCLUDE=${BOOST_BUILD_ENV_INCLUDE}"
-      "LIB=${BOOST_BUILD_ENV_LIB}"
-    )
-    set( Boost_Bootstrap_Command ${Boost_Env_Wrapper} ${EXTERNAL_SOURCE_PREFIX}/boost/bootstrap.sh )
-    set( Boost_b2_Command ${Boost_Env_Wrapper} ${EXTERNAL_SOURCE_PREFIX}/boost/b2 )
+    # No environment wrapper: the MSYS2 filtering below is Windows only. On UNIX,
+    # file(TO_CMAKE_PATH) splits PATH at ':' into a CMake list, which would turn
+    # "cmake -E env PATH=..." into several arguments and execute a PATH directory.
+    set( Boost_Bootstrap_Command ${EXTERNAL_SOURCE_PREFIX}/boost/bootstrap.sh )
+    set( Boost_b2_Command ${EXTERNAL_SOURCE_PREFIX}/boost/b2 )
   else()
     if( WIN32 )
+      if(NOT DEFINED EXTERNAL_MSYS2_ROOT)
+        set(EXTERNAL_MSYS2_ROOT "C:/msys64")
+      endif()
+      _strip_root_from_env_var(PATH "${EXTERNAL_MSYS2_ROOT}" BOOST_BUILD_ENV_PATH)
+      _strip_root_from_env_var(INCLUDE "${EXTERNAL_MSYS2_ROOT}" BOOST_BUILD_ENV_INCLUDE)
+      _strip_root_from_env_var(LIB "${EXTERNAL_MSYS2_ROOT}" BOOST_BUILD_ENV_LIB)
+
       set(_boost_env_common "set \"NoDefaultCurrentDirectoryInExePath=\"\r\nset \"PATH=${BOOST_BUILD_ENV_PATH}\"\r\nset \"INCLUDE=${BOOST_BUILD_ENV_INCLUDE}\"\r\nset \"LIB=${BOOST_BUILD_ENV_LIB}\"\r\n")
 
       set(_boost_bootstrap_env_bat "${CMAKE_BINARY_DIR}/external/boost-bootstrap-env.bat")
@@ -104,23 +102,6 @@ macro(compile_boost)
     endif()
   endif()
 
-  # Define your Python paths
-  set(PYTHON_ROOT "C:/Python/Python313")
-  set(USER_JAM_PATH "${CMAKE_BINARY_DIR}/external/user-config.jam")
-
-  # Generate the jam file content
-  # Note: Using file(WRITE) to create the file at configure time
-  file(WRITE ${USER_JAM_PATH} 
-  "using python : 3.13 
-    : ${PYTHON_ROOT}/python.exe 
-    : ${PYTHON_ROOT}/include 
-    : ${PYTHON_ROOT}/libs ;"
-  )
-
-  # Tell Boost to use this specific configuration file
-  # When invoking b2, you must point it to this file
-  list(APPEND BOOST_B2_ARGS "--user-config=${USER_JAM_PATH}")
-
   string(TOLOWER "${CMAKE_BUILD_TYPE}" BOOST_CMAKE_BUILD_TYPE)
   if(BOOST_CMAKE_BUILD_TYPE STREQUAL "debug")
     set(BOOST_VARIANT "debug")
@@ -128,39 +109,108 @@ macro(compile_boost)
     set(BOOST_VARIANT "release")
   endif()
 
-  # Set up arguments for bootstrap.bat
-  set(BOOST_CONFIG_ARGS "vc143" "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host")
-  if(EXTERNAL_BOOST_MODULES)
-    string(REPLACE ";" "," BOOST_MODULES_STRING "${EXTERNAL_BOOST_MODULES}")
-    list(APPEND BOOST_CONFIG_ARGS "--with-libraries=${BOOST_MODULES_STRING}")
-  endif()
+  if( WIN32 )
+    # Define your Python paths
+    set(PYTHON_ROOT "C:/Python/Python313")
+    set(USER_JAM_PATH "${CMAKE_BINARY_DIR}/external/user-config.jam")
 
-  set(BOOST_B2_ARGS 
-    "install"
-    "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host"
-    "toolset=msvc-14.3"
-    "architecture=x86"
-    "address-model=64"
-    "threading=multi"
-    "link=shared"
-    "variant=${BOOST_VARIANT}"
-    "--without-mpi"
-    "--without-graph_parallel"
-  )
+    # Generate the jam file content
+    # Note: Using file(WRITE) to create the file at configure time
+    file(WRITE ${USER_JAM_PATH}
+    "using python : 3.13
+      : ${PYTHON_ROOT}/python.exe
+      : ${PYTHON_ROOT}/include
+      : ${PYTHON_ROOT}/libs ;"
+    )
 
-#"-j8"
+    # Set up arguments for bootstrap.bat
+    set(BOOST_CONFIG_ARGS "vc143" "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host")
+    if(EXTERNAL_BOOST_MODULES)
+      string(REPLACE ";" "," BOOST_MODULES_STRING "${EXTERNAL_BOOST_MODULES}")
+      list(APPEND BOOST_CONFIG_ARGS "--with-libraries=${BOOST_MODULES_STRING}")
+    endif()
+
+    set(BOOST_B2_ARGS
+      "install"
+      "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host"
+      # "--user-config=${USER_JAM_PATH}" is intentionally not passed (as before)
+      "toolset=msvc-14.3"
+      "architecture=x86"
+      "address-model=64"
+      "threading=multi"
+      "link=shared"
+      "variant=${BOOST_VARIANT}"
+      "--without-mpi"
+      "--without-graph_parallel"
+      "-j${EXTERNAL_PARALLEL_JOBS}"
+    )
+  else( WIN32 )
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+      set(BOOST_TOOLSET clang)
+    else()
+      set(BOOST_TOOLSET gcc)
+    endif()
+
+    # bootstrap.sh: build b2 and restrict the build to the required libraries
+    # (comma separated, no blanks). b2 expects library names (folders in libs/),
+    # not the find_package(Boost) component names: e.g. the component log_setup
+    # is part of the library log. Boost.System is header-only (its stub library
+    # was removed in Boost 1.89), so it must not be requested as a library.
+    set(BOOST_BUILD_COMPONENTS "")
+    foreach(_comp IN LISTS EXTERNAL_BOOST_FIND_COMPONENTS)
+      if(_comp STREQUAL "system")
+        continue()
+      elseif(_comp STREQUAL "log_setup")
+        set(_comp log)
+      elseif(_comp MATCHES "^(unit_test_framework|prg_exec_monitor|test_exec_monitor)$")
+        set(_comp test)
+      elseif(_comp MATCHES "^math_")
+        set(_comp math)
+      elseif(_comp MATCHES "^stacktrace_")
+        set(_comp stacktrace)
+      elseif(_comp MATCHES "^(python|numpy)[0-9]*$")
+        set(_comp python)
+      endif()
+      list(APPEND BOOST_BUILD_COMPONENTS ${_comp})
+    endforeach()
+    list(REMOVE_DUPLICATES BOOST_BUILD_COMPONENTS)
+    list(JOIN BOOST_BUILD_COMPONENTS "," BOOST_BUILD_LIBRARIES)
+
+    set(BOOST_CONFIG_ARGS
+      "--with-toolset=${BOOST_TOOLSET}"
+      "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host")
+    if(BOOST_BUILD_LIBRARIES)
+      list(APPEND BOOST_CONFIG_ARGS "--with-libraries=${BOOST_BUILD_LIBRARIES}")
+    endif()
+
+    set(BOOST_B2_ARGS
+      "install"
+      "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host"
+      "toolset=${BOOST_TOOLSET}"
+      "address-model=64"
+      "threading=multi"
+      "link=shared"
+      "variant=${BOOST_VARIANT}"
+      "-j${EXTERNAL_PARALLEL_JOBS}"
+    )
+  endif( WIN32 )
+
 ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/boost
     DOWNLOAD_COMMAND ""
     DEPENDS boost-fetch
     BUILD_IN_SOURCE 1
     CONFIGURE_COMMAND ${Boost_Bootstrap_Command} ${BOOST_CONFIG_ARGS}
     BUILD_COMMAND ${Boost_b2_Command} ${BOOST_B2_ARGS}
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
     LOG_BUILD 1
     LOG_CONFIGURE 1
-    USES_TERMINAL_BUILD 1
   )
   
   add_to_env(${proj}/lib)

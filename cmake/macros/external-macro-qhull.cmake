@@ -26,9 +26,10 @@ macro(fetch_qhull)
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qhull
     GIT_REPOSITORY ${EXTERNAL_REPO_QHULL}
     GIT_TAG v${EXTERNAL_VERSION_QHULL}
+    GIT_SHALLOW TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -40,12 +41,18 @@ macro(compile_qhull)
   set(proj qhull-host)
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qhull
     DOWNLOAD_COMMAND ""
+    BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
     DEPENDS qhull-fetch
     CMAKE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_ARGS}
       -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
-      -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
       #-DBUILD_SHARED_LIBS:BOOL=OFF
       -DBUILD_SHARED_LIBS:BOOL=ON
       -DBUILD_EXAMPLES:BOOL=OFF

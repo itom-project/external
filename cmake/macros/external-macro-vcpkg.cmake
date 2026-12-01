@@ -52,12 +52,19 @@ macro(compile_vcpkg)
 
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/vcpkg
     DOWNLOAD_COMMAND ""
     DEPENDS vcpkg-fetch
     CONFIGURE_COMMAND
       ${EXTERNAL_SOURCE_PREFIX}/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+    # VCPKG_MAX_CONCURRENCY: number of parallel jobs of the port builds
     BUILD_COMMAND
+      ${CMAKE_COMMAND} -E env VCPKG_MAX_CONCURRENCY=${EXTERNAL_PARALLEL_JOBS}
       ${EXTERNAL_SOURCE_PREFIX}/vcpkg/vcpkg.exe install
         --triplet ${VCPKG_TRIPLET}
         --x-manifest-root=${CMAKE_CURRENT_SOURCE_DIR}/external

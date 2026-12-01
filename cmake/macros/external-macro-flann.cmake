@@ -25,9 +25,10 @@ macro(fetch_flann)
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
     GIT_REPOSITORY ${EXTERNAL_REPO_FLANN}
     GIT_TAG ${EXTERNAL_VERSION_FLANN}
+    GIT_SHALLOW TRUE
     CONFIGURE_COMMAND ""
     BUILD_COMMAND ""
-    INSTALL_COMMAND cmake -E echo "Skipping install step."
+    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
 endmacro()
 
@@ -61,9 +62,6 @@ make install
 
 ]]
 
-set(test ${CMAKE_GENERATOR_PLATFORM})
-set(test2 ${MSVC_VERSION})
-set(test3 ${CMAKE_GENERATOR})
 
 
 macro(compile_flann)
@@ -76,27 +74,41 @@ macro(compile_flann)
         -DBUILD_EXAMPLES:BOOL=OFF
         -DBUILD_PYTHON_BINDINGS:BOOL=OFF
         -DBUILD_MATLAB_BINDINGS:BOOL=OFF)
-    set( FLANN_MSYS2_Make make -j install)
+    set( FLANN_MSYS2_Make make -j${EXTERNAL_PARALLEL_JOBS} install)
 
     ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
     DOWNLOAD_COMMAND ""
     DEPENDS flann-fetch
     CONFIGURE_COMMAND ${CMAKE_COMMAND} -E echo "Skipping configure step."
-    BUILD_COMMAND  ${FLANN_MSYS2_SHELL} -defterm -no-start -mingw64 -c "cd '${EXTERNAL_BUILD_PREFIX}/${proj}' && cmake '${EXTERNAL_SOURCE_PREFIX}/flann' -G 'Unix Makefiles' -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX='${EXTERNAL_INSTALL_PREFIX}/${proj}' -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS:BOOL=ON -DBUILD_EXAMPLES:BOOL=OFF -DBUILD_PYTHON_BINDINGS:BOOL=OFF -DBUILD_MATLAB_BINDINGS:BOOL=OFF && make -j install"
+    BUILD_COMMAND  ${FLANN_MSYS2_SHELL} -defterm -no-start -mingw64 -c "cd '${EXTERNAL_BUILD_PREFIX}/${proj}' && cmake '${EXTERNAL_SOURCE_PREFIX}/flann' -G 'Unix Makefiles' -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX='${EXTERNAL_INSTALL_PREFIX}/${proj}' -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS:BOOL=ON -DBUILD_EXAMPLES:BOOL=OFF -DBUILD_PYTHON_BINDINGS:BOOL=OFF -DBUILD_MATLAB_BINDINGS:BOOL=OFF && make -j${EXTERNAL_PARALLEL_JOBS} install"
     INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
     )
   else( WIN32 )
 
     ExternalProject_Add(
       ${proj}
+      # Ninja: run the steps in the console pool, i.e. one external project at a
+      # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+      USES_TERMINAL_CONFIGURE 1
+      USES_TERMINAL_BUILD 1
+      USES_TERMINAL_INSTALL 1
       SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
       DOWNLOAD_COMMAND ""
+      BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
       DEPENDS flann-fetch
       CMAKE_ARGS
+        ${EXTERNAL_CMAKE_COMMON_ARGS}
         -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
-        -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
+        -DBUILD_C_BINDINGS:BOOL=OFF
+        -DBUILD_TESTS:BOOL=OFF
+        -DBUILD_DOC:BOOL=OFF
         -DBUILD_SHARED_LIBS:BOOL=ON
         -DBUILD_EXAMPLES:BOOL=OFF
         -DBUILD_PYTHON_BINDINGS:BOOL=OFF

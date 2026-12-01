@@ -44,12 +44,12 @@ macro(compile_opencv)
     set(OPENCV_GSTREAMER_PKGCONFIG_DIR "${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig")
     set(OPENCV_PKG_CONFIG_SEP "$<SEMICOLON>")
   else()
-    set(OPENCV_GSTREAMER_PKGCONFIG_DIR "${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/x86_64-linux-gnu/pkgconfig")
+    set(OPENCV_GSTREAMER_PKGCONFIG_DIR "${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig")
     set(OPENCV_PKG_CONFIG_SEP ":")
   endif()
 
   set(EXTERNAL_ARGS_OPENCV
-    ${ep_common_args}
+    -DCMAKE_POLICY_VERSION_MINIMUM:STRING=3.5
     -DBUILD_DOCS:BOOL=OFF
     -DBUILD_EXAMPLES:BOOL=OFF
     -DBUILD_NEW_PYTHON_SUPPORT:BOOL=OFF
@@ -62,7 +62,7 @@ macro(compile_opencv)
     -DBUILD_opencv_apps=OFF
     -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
     -DWITH_FFMPEG:BOOL=ON
-    -DWITH_GSTREAMER:BOOL=ON
+    -DWITH_GSTREAMER:BOOL=${EXTERNAL_WITH_GSTREAMER}
     -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/opencv-host
     -DfPIC:BOOL=ON
     # On Windows, OpenCV's own install step otherwise generates a "Windows pack" style
@@ -76,16 +76,20 @@ macro(compile_opencv)
 
   ExternalProject_Add(
     ${proj}
+    # Ninja: run the steps in the console pool, i.e. one external project at a
+    # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
+    USES_TERMINAL_CONFIGURE 1
+    USES_TERMINAL_BUILD 1
+    USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/opencv
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     DOWNLOAD_COMMAND ""
     DEPENDS ${EXTERNAL_DEPENDENCY_OPENCV}
     CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig${OPENCV_PKG_CONFIG_SEP}${OPENCV_GSTREAMER_PKGCONFIG_DIR}"
                       ${CMAKE_COMMAND} ${EXTERNAL_ARGS_OPENCV} ${EXTERNAL_SOURCE_PREFIX}/opencv
-    DEPENDS ${EXTERNAL_DEPENDENCY_OPENCV}
     BUILD_COMMAND ${CMAKE_COMMAND} -E echo OpenCV BUILD Step: COMMAND
                   ${CMAKE_COMMAND} -E env "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig${OPENCV_PKG_CONFIG_SEP}${OPENCV_GSTREAMER_PKGCONFIG_DIR}"
-                  ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE} -j8
+                  ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE} --parallel ${EXTERNAL_PARALLEL_JOBS}
     INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE}
   )
   add_to_env(${proj}/lib)

@@ -48,7 +48,10 @@ function (_superbuild_project_check_name name)
   endif ()
 endfunction ()
 
-macro(_ep_get_add_keywords out_var)
+# NOTE: must not be named _ep_get_add_keywords - that would override CMake's own
+# internal ExternalProject macro for the whole project and drop newer keywords
+# such as DOWNLOAD_EXTRACT_TIMESTAMP.
+macro(_itom_superbuild_get_ep_keywords out_var)
   set(${out_var}
     #
     # Directory options
@@ -235,7 +238,7 @@ function (superbuild_add_project name)
   set(ep_arguments)
   set(grab)
 
-  _ep_get_add_keywords(keywords)
+  _itom_superbuild_get_ep_keywords(keywords)
 
   message(STATUS "keywords: ${keywords}")
 
@@ -608,7 +611,7 @@ macro(compile_numpy)
     CONFIGURE_COMMAND ${EXTERNAL_SOURCE_PREFIX}/numpy/configure
       --prefix ${EXTERNAL_INSTALL_PREFIX}/numpy-host
       --enable-optimizations
-    BUILD_COMMAND make -j8
+    BUILD_COMMAND ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS}
     INSTALL_COMMAND make install
   )
   ]]

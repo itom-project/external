@@ -21,8 +21,44 @@ if (MSVC AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "This project supports x64 builds only. Use Cmake configuration option -A x64 to set the architecture.")
 endif()
 
+# Root of the external superbuild sources. This file is include()d from the itomProject
+# root CMakeLists.txt, so CMAKE_CURRENT_SOURCE_DIR points to the umbrella project and must
+# not be used to locate files of this repository.
+set(EXTERNAL_ROOT_DIR "${CMAKE_CURRENT_LIST_DIR}")
+
+# Maximum number of parallel jobs (threads) used by every external build (make, ninja,
+# b2, meson, MSBuild, vcpkg, Qt/QtWebEngine). Defaults to the number of logical cores
+# of this machine; set it manually with -DEXTERNAL_PARALLEL_JOBS=<n>, e.g. if the build
+# runs out of memory (QtWebEngine needs about 2-4 GB RAM per job). Remove it from the
+# cache (-UEXTERNAL_PARALLEL_JOBS) to return to the number of cores.
+include(ProcessorCount)
+ProcessorCount(_external_nproc)
+if(_external_nproc EQUAL 0)
+    set(_external_nproc 1)
+endif()
+set(EXTERNAL_PARALLEL_JOBS ${_external_nproc} CACHE STRING
+    "Maximum number of parallel jobs for building the external projects (default: number of cores)")
+unset(_external_nproc)
+if(NOT EXTERNAL_PARALLEL_JOBS MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR "EXTERNAL_PARALLEL_JOBS must be a positive integer, got '${EXTERNAL_PARALLEL_JOBS}'.")
+endif()
+message(STATUS "External projects: ${EXTERNAL_PARALLEL_JOBS} parallel jobs (EXTERNAL_PARALLEL_JOBS)")
+
 list(APPEND CMAKE_MODULE_PATH
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+    "${EXTERNAL_ROOT_DIR}/cmake"
+    "${EXTERNAL_ROOT_DIR}/cmake/modules")
+
+# Use BoostConfig.cmake shipped with Boost >= 1.70 instead of the removed FindBoost module.
+# (include() pushes a policy scope, so this does not leak into the rest of the project.)
+if(POLICY CMP0167)
+    cmake_policy(SET CMP0167 NEW)
+endif()
+
+# Same option as in itom/Qitom/CMakeLists.txt (declared here already, since the
+# externals are processed first). Controls whether Qt is built with QtWebEngine.
+option(BUILD_WITH_HELPVIEWER "Build itom with help viewer for the itom documentation (only >= Qt 5.6.0)." ON)
+
+option(EXTERNAL_WITH_GSTREAMER "Find or build GStreamer (requires meson and ninja) and enable it in OpenCV." ON)
 
 # MSYS2 is required on this machine to build another CMake-external project, but its
 # MinGW-built headers/libs (e.g. a pacman-installed boost/zlib) are ABI-incompatible
@@ -49,6 +85,8 @@ include(external_macros)
 
 set(FFMPEG_ROOT ${EXTERNAL_INSTALL_PREFIX}/ffmpeg-host)
 
+# Prepend the install trees of the external projects, but keep any user given
+# CMAKE_PREFIX_PATH (e.g. an existing Qt installation) as a fallback.
 set(CMAKE_PREFIX_PATH
     ${EXTERNAL_INSTALL_PREFIX}/ffmpeg-host
     ${EXTERNAL_INSTALL_PREFIX}/ffmpeg-host/lib/pkgconfig
@@ -64,10 +102,43 @@ set(CMAKE_PREFIX_PATH
     ${EXTERNAL_INSTALL_PREFIX}/flann-host
     ${EXTERNAL_INSTALL_PREFIX}/eigen-host
     ${EXTERNAL_INSTALL_PREFIX}/glew-host
+    ${EXTERNAL_INSTALL_PREFIX}/qhull-host
+    ${EXTERNAL_INSTALL_PREFIX}/libusb-host
+    ${CMAKE_PREFIX_PATH}
     )
 
 message(STATUS "External Dependecies Found:")
 message(STATUS "--------------------------- \n")
+
+#builds on windows no problem // check linux
+# QtWebEngine is required by the help viewer (and the plotlyPlot designer plugin).
+# Require it here as well, so that a Qt without it is rebuilt instead of accepted.
+if(BUILD_WITH_HELPVIEWER)
+    list(APPEND EXTERNAL_QT_FIND_COMPONENTS WebEngineWidgets)
+elseif(NOT DEFINED PLUGIN_plotlyPlot OR PLUGIN_plotlyPlot)
+    message(WARNING "BUILD_WITH_HELPVIEWER is OFF, so Qt is built without QtWebEngine. "
+        "The designer plugin plotlyPlot requires QtWebEngine: disable it with -DPLUGIN_plotlyPlot=OFF.")
+endif()
+find_package(Qt6 ${EXTERNAL_VERSION_QT} COMPONENTS ${EXTERNAL_QT_FIND_COMPONENTS} QUIET)
+# Qt is processed first: if Qt is built, all other external projects are only built
+# after Qt including QtWebEngine is completely built and installed (see the end of this
+# file; only the downloads may run before). This builds the long running Qt/QtWebEngine
+# first, keeps the other builds from competing with it for cores and memory, and
+# nothing else is built if Qt fails.
+set(EXTERNAL_DEPENDENCY_AFTER_QT "")
+if(NOT Qt6_FOUND)
+    message(STATUS "Qt v${EXTERNAL_VERSION_QT}: no")
+    set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+    fetch_qt()
+    compile_qt()
+    set(EXTERNAL_DEPENDENCY_AFTER_QT ${EXTERNAL_QT_DONE_TARGET})
+    set(EXTERNAL_DEPENDEDCY_VTK ${EXTERNAL_DEPENDEDCY_VTK} ${EXTERNAL_DEPENDENCY_AFTER_QT})
+    set(EXTERNAL_DEPENDEDCY_PCL ${EXTERNAL_DEPENDEDCY_PCL} ${EXTERNAL_DEPENDENCY_AFTER_QT})
+    set(EXTERNAL_REBUILD_VTK ON)
+else(NOT Qt6_FOUND)
+    message(STATUS "Qt v${EXTERNAL_VERSION_QT}: yes")
+    qt_standard_project_setup()
+endif(NOT Qt6_FOUND)
 
 fetch_python()
 compile_python()
@@ -103,11 +174,19 @@ else(NOT FFMPEG_FOUND)
 endif(NOT FFMPEG_FOUND)
 
 
-fetch_vcpkg()
-compile_vcpkg()
+# vcpkg only provides the MSVC-ABI dependencies of the GStreamer build on Windows.
+# On Linux/macOS these come from the system package manager (see README.md).
+if(WIN32 AND EXTERNAL_WITH_GSTREAMER)
+    fetch_vcpkg()
+    compile_vcpkg()
+endif()
 
-find_package(GStreamer ${EXTERNAL_VERSION_GSTREAMER} QUIET)
-if(NOT GSTREAMER_FOUND)
+if(EXTERNAL_WITH_GSTREAMER)
+    find_package(GStreamer ${EXTERNAL_VERSION_GSTREAMER} QUIET)
+endif()
+if(NOT EXTERNAL_WITH_GSTREAMER)
+    message(STATUS "GStreamer: disabled (EXTERNAL_WITH_GSTREAMER=OFF)")
+elseif(NOT GSTREAMER_FOUND)
 
     message(STATUS "GStreamer v${EXTERNAL_VERSION_GSTREAMER}: no")
     set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
@@ -115,9 +194,9 @@ if(NOT GSTREAMER_FOUND)
     set(EXTERNAL_DEPENDENCY_OPENCV ${EXTERNAL_DEPENDENCY_OPENCV} gstreamer-host)
     fetch_gstreamer()
     compile_gstreamer()
-else(NOT GSTREAMER_FOUND)
+else()
     message(STATUS "GStreamer v${EXTERNAL_VERSION_GSTREAMER}: yes")
-endif(NOT GSTREAMER_FOUND)
+endif()
 
 #does not build, problem with ffmpeg // check linux
 find_package(OpenCV ${EXTERNAL_VERSION_OPENCV} QUIET)
@@ -131,21 +210,6 @@ if(NOT OpenCV_FOUND OR EXTERNAL_REBUILD_OPENCV)
 else(NOT OpenCV_FOUND OR EXTERNAL_REBUILD_OPENCV)
     message(STATUS "OpenCV v${EXTERNAL_VERSION_OPENCV}: yes")
 endif(NOT OpenCV_FOUND OR EXTERNAL_REBUILD_OPENCV)
-
-#builds on windows no problem // check linux
-find_package(Qt6 ${EXTERNAL_VERSION_QT} COMPONENTS ${EXTERNAL_QT_FIND_COMPONENTS} QUIET)
-if(NOT Qt6_FOUND)
-    message(STATUS "Qt v${EXTERNAL_VERSION_QT}: no")
-    set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
-    set(EXTERNAL_DEPENDEDCY_VTK ${EXTERNAL_DEPENDEDCY_VTK} qt-host)
-    set(EXTERNAL_DEPENDEDCY_PCL ${EXTERNAL_DEPENDEDCY_PCL} qt-host)
-    set(EXTERNAL_REBUILD_VTK ON)
-    fetch_qt()
-    compile_qt()
-else(NOT Qt6_FOUND)
-    message(STATUS "Qt v${EXTERNAL_VERSION_QT}: yes")
-    qt_standard_project_setup()
-endif(NOT Qt6_FOUND)
 
 #builds on windows no problem // check linux
 find_package(Eigen3 ${EXTERNAL_VERSION_EIGEN} NO_MODULE QUIET)
@@ -202,18 +266,35 @@ if(NOT VTK_FOUND OR EXTERNAL_REBUILD_VTK)
     compile_qhull()
     fetch_vtk()
     compile_vtk()
-else(NOT VTK_FOUND)
+else()
     message(STATUS "VTK v${EXTERNAL_VERSION_VTK}: yes")
-
-endif(NOT VTK_FOUND OR EXTERNAL_REBUILD_VTK)
+endif()
 
 find_package(PCL QUIET)
 if(NOT PCL_FOUND OR EXTERNAL_REBUILD_PCL)
     message(STATUS "PCL v${EXTERNAL_VERSION_PCL}: no")
+    set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
     fetch_pcl()
     compile_pcl()
-else(PCL_FOUND)
+else()
     message(STATUS "PCL v${EXTERNAL_VERSION_PCL}: yes")
-endif(NOT PCL_FOUND OR EXTERNAL_REBUILD_PCL)
+endif()
+
+# Build order: all other external projects wait until Qt (including QtWebEngine) is
+# built. add_dependencies() only defines the order; unlike DEPENDS it does not add a
+# file dependency, so finished projects are not configured and built again whenever
+# Qt is rebuilt. VTK and PCL link Qt and depend on it via DEPENDS (see above).
+if(EXTERNAL_DEPENDENCY_AFTER_QT)
+    foreach(_ep IN ITEMS python-host libusb-host genicam-host ffmpeg-host vcpkg-host
+            gstreamer-host opencv-host eigen-host boost-host flann-host qhull-host
+            glew-host pcap-host)
+        if(TARGET ${_ep})
+            add_dependencies(${_ep} ${EXTERNAL_DEPENDENCY_AFTER_QT})
+        endif()
+    endforeach()
+    unset(_ep)
+endif()
+
+external_write_env_script()
 
 message(STATUS "\n")
