@@ -102,6 +102,14 @@ macro(compile_qt)
     endif()
   endif()
   set(QT_WEBENGINE_JOBS_ENV ${CMAKE_COMMAND} -E env NINJAFLAGS=-j${EXTERNAL_PARALLEL_JOBS})
+  # Some of Chromium's build tools do not use Python3_EXECUTABLE, but call "python"
+  # from PATH (e.g. tools/protoc_wrapper/protoc-gen-ts_proto.bat). On Windows, this
+  # may otherwise be the Microsoft Store placeholder ("Python was not found"). Put
+  # the directory of the python-host interpreter first on PATH.
+  if(EXTERNAL_PYTHON_EXECUTABLE)
+    get_filename_component(_qt_python_dir "${EXTERNAL_PYTHON_EXECUTABLE}" DIRECTORY)
+    list(APPEND QT_WEBENGINE_JOBS_ENV --modify "PATH=path_list_prepend:${_qt_python_dir}")
+  endif()
   if(EXTERNAL_QT_SEPARATE_WEBENGINE)
     # QtWebEngine is not part of this build (built as qtwebengine-host below)
     set(QT_CONFIGURE_JOBS_ENV "")
@@ -175,6 +183,9 @@ macro(compile_qt)
       GIT_PROGRESS TRUE
       PATCH_COMMAND ${GIT_EXECUTABLE} -C ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
         submodule update --init --recursive --depth 1 --progress src/3rdparty
+      # source fixes for MSVC >= 19.5x (VS 2026), see the script
+      COMMAND ${CMAKE_COMMAND} -DQTWEBENGINE_SOURCE_DIR=${EXTERNAL_SOURCE_PREFIX}/qtwebengine
+        -P ${EXTERNAL_ROOT_DIR}/cmake/patches/qtwebengine-msvc-fixes.cmake
       USES_TERMINAL_PATCH 1
       CONFIGURE_COMMAND ""
       BUILD_COMMAND ""
