@@ -29,9 +29,7 @@ set(EXTERNAL_VERSION_GSTREAMER 1.22.12)
 set(EXTERNAL_VERSION_GLIB 2.86.5)
 # Pinned vcpkg release tag, kept in lockstep with the baseline commit in external/vcpkg-configuration.json
 set(EXTERNAL_VERSION_VCPKG 2025.12.12)
-# OpenCV: latest 4.x release. OpenCV 5 splits calib3d and drops the remaining C API,
-# which itom and several plugins still use.
-set(EXTERNAL_VERSION_OPENCV 4.14.0)
+set(EXTERNAL_VERSION_OPENCV 5.1.0)
 # Qt: supported range of itom: Qt 5.11 - 6.12, see itom/AGENTS.md.
 set(EXTERNAL_VERSION_QT 6.12.0)
 # Since Qt 6.12, QtWebEngine has its own release cycle and version numbers
@@ -52,6 +50,8 @@ set(EXTERNAL_VERSION_VTK 9.5.2)
 # (Boost::system), therefore BUILD_outofcore is disabled in external-macro-pcl.cmake.
 set(EXTERNAL_VERSION_PCL 1.15.1)
 
-# libusb-cmake tags are v<libusb version>-<revision>; there is no tag for 1.0.26.
-set(EXTERNAL_VERSION_LIBUSB 1.0.27)
-set(EXTERNAL_TAG_LIBUSB v${EXTERNAL_VERSION_LIBUSB}-1)
+# libusb-cmake tags are v<libusb version>-<revision of libusb-cmake>, e.g. v1.0.30-0;
+# check the existing tags when changing the version (there is no tag for 1.0.26).
+set(EXTERNAL_VERSION_LIBUSB 1.0.30)
+set(EXTERNAL_REVISION_LIBUSB_CMAKE 0)
+set(EXTERNAL_TAG_LIBUSB v${EXTERNAL_VERSION_LIBUSB}-${EXTERNAL_REVISION_LIBUSB_CMAKE})
