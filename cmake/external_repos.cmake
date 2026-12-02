@@ -21,7 +21,6 @@
 
 # Repository locations
 set(EXTERNAL_REPO_PYTHON https://github.com/python/cpython.git)
-set(EXTERNAL_REPO_NUMPY https://github.com/numpy/numpy.git)
 set(EXTERNAL_REPO_QT https://github.com/qt/qt5.git)
 # Since Qt 6.12, QtWebEngine is released separately (not part of qt5.git any more)
 set(EXTERNAL_REPO_QTWEBENGINE https://github.com/qt/qtwebengine.git)

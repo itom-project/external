@@ -31,6 +31,48 @@ set(EXTERNAL_FFMPEG_FIND_COMPONENTS
   swscale
 )
 
+#PYTHON
+# Packages installed with pip into the Python built by python-host (written to
+# <build>/external/python-requirements.txt and installed with
+# "python -m pip install --upgrade -r"). Changing this list re-runs the pip step.
+# html5lib is required by the QtWebEngine build, which uses this Python.
+set(EXTERNAL_PYTHON_PIP_PACKAGES
+  "pip>=21.0.1"
+  wheel
+  setuptools
+  html5lib
+  numpy
+  "flake8>=4.0.1"
+  black
+  jedi
+  scikit-image
+  scikit-learn
+  opencv-python
+  tables
+  breathe
+  ipython
+  matplotlib
+  mplcyberpunk
+  nbformat
+  numpydoc
+  openpyxl
+  pandas
+  plotly
+  pydata-sphinx-theme
+  pytest
+  qbstyles
+  SciencePlots
+  scipy
+  seaborn
+  sphinx
+  sphinx_copybutton
+  sphinx_gallery
+  sphinxcontrib-fulltoc
+  sphinxcontrib-jquery
+  sphinxcontrib-moderncmakedomain
+  sphinx-favicon
+)
+
 #QT
 set(EXTERNAL_QT_FIND_COMPONENTS
   Widgets

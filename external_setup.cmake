@@ -113,14 +113,18 @@ set(CMAKE_PREFIX_PATH
 message(STATUS "External Dependecies Found:")
 message(STATUS "--------------------------- \n")
 
-#builds on windows no problem // check linux
+# Python is built first: its python executable (with the pip packages of
+# EXTERNAL_PYTHON_PIP_PACKAGES, e.g. html5lib) is also used to build Qt/QtWebEngine.
+fetch_python()
+compile_python()
+
 # QtWebEngine (help viewer, plotlyPlot designer plugin) is always built. Require it
 # here as well, so that a Qt without it is rebuilt instead of accepted.
 list(APPEND EXTERNAL_QT_FIND_COMPONENTS WebEngineWidgets)
 find_package(Qt6 ${EXTERNAL_VERSION_QT} COMPONENTS ${EXTERNAL_QT_FIND_COMPONENTS} QUIET)
-# Qt is processed first: if Qt is built, all other external projects are only built
-# after Qt including QtWebEngine is completely built and installed (see the end of this
-# file; only the downloads may run before). This builds the long running Qt/QtWebEngine
+# Qt is processed right after Python: if Qt is built, all other external projects are
+# only built after Qt including QtWebEngine is completely built and installed (see the
+# end of this file; only the downloads and Python may run before). This builds the long running Qt/QtWebEngine
 # first, keeps the other builds from competing with it for cores and memory, and
 # nothing else is built if Qt fails.
 set(EXTERNAL_DEPENDENCY_AFTER_QT "")
@@ -137,16 +141,6 @@ else(NOT Qt6_FOUND)
     message(STATUS "Qt v${EXTERNAL_VERSION_QT}: yes")
     qt_standard_project_setup()
 endif(NOT Qt6_FOUND)
-
-fetch_python()
-compile_python()
-
-#[[
-Todo: remove python dependencies and install them later on via pip.
-See existing Itom scripts for reference.
-fetch_numpy()
-compile_numpy()
-]]
 
 #builds on windows but no install files // check linux
 fetch_libusb()
@@ -343,7 +337,8 @@ endif()
 # file dependency, so finished projects are not configured and built again whenever
 # Qt is rebuilt. VTK and PCL link Qt and depend on it via DEPENDS (see above).
 if(EXTERNAL_DEPENDENCY_AFTER_QT)
-    foreach(_ep IN ITEMS python-host libusb-host genicam-host ffmpeg-host vcpkg-host
+    # python-host is not in this list: it is built before Qt (Qt depends on it).
+    foreach(_ep IN ITEMS libusb-host genicam-host ffmpeg-host vcpkg-host
             gstreamer-host opencv-host eigen-host boost-host flann-host qhull-host
             glew-host glib-host pcap-host)
         if(TARGET ${_ep})

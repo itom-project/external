@@ -115,7 +115,15 @@ CMake 4.5.
 
       winget install -e --id Microsoft.VisualStudio.Community --override "--passive --norestart --add Microsoft.VisualStudio.Component.VC.CoreIde --add Microsoft.VisualStudio.Component.VC.14.52.18.0.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.26100"
 
+**QtWebengine** need additionalley flex/bison, gperf and Node js. Install it accordingly with winget.
+
+    winget install -e --id WinFlexBison.win_flex_bison; winget install -e --id oss-winget.gperf; winget install -e --id OpenJS.NodeJS.LTS
+
 * **CMake** 4.x and **Git**.
+
+    winget install -e --id Kitware.CMake
+    winget install -e --id Git.Git
+
 * **QtWebEngine** additionally requires flex, bison, gperf, 64-bit Node.js 20 or newer,
   and the Python package `html5lib`. Without them, QtWebEngine's configure step only
   builds QtPdf, and itom does not find Qt's `WebEngineWidgets`.
@@ -124,9 +132,7 @@ Optionally, Visual Studio Code as editor:
 
     winget install -e --id Microsoft.VisualStudioCode
 
-MSYS2 is not required. If it is installed, the superbuild keeps its MinGW tools and
-libraries out of the MSVC builds (see footnote ¹ below). Use CMake from
-`C:\Program Files\CMake\bin` (or Visual Studio's), not the `cmake.exe` of MSYS2.
+Please be aware that MSYS2 is not required. It's installation may lead to problems in the build process, in particualr if MSYS2 is listed in the system. (see footnote ¹ below).
 
 #### Configure ####
 

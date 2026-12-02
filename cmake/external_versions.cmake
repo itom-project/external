@@ -21,8 +21,8 @@
 
 
 #Version selected in compliance
-set(EXTERNAL_VERSION_PYTHON 3.13.3)
-set(EXTERNAL_VERSION_NUMPY 1.26.2)
+set(EXTERNAL_VERSION_PYTHON 3.13.8)
+
 set(EXTERNAL_VERSION_FFMPEG 5.1.4)
 set(EXTERNAL_VERSION_GSTREAMER 1.22.12)
 # GLib: used by GStreamer (glib-2.0 >= 2.62 for GStreamer 1.22).

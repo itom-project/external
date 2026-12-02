@@ -39,39 +39,56 @@ endmacro()
 #
 # python compile
 #
+# Python is built first (before Qt), since its python executable is also used to
+# build other externals (QtWebEngine). After the build, the packages listed in
+# EXTERNAL_PYTHON_PIP_PACKAGES (external_components.cmake) are installed with pip.
+#
+# Sets EXTERNAL_PYTHON_EXECUTABLE to the python executable of python-host.
+#
 macro(compile_python)
+  set(proj python-host)
+  set(PYTHON_INSTALL_DIR ${EXTERNAL_INSTALL_PREFIX}/${proj})
 
-  # Python Cofigure Command
-  set( Python_Configure_Command )
-  set( Python_Build_Command )
-  set( Python_Install_Command )
-  if( UNIX )
-    # CPython is an autotools project: configure + make (out-of-tree in BINARY_DIR)
-    set( Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/configure --prefix=${EXTERNAL_INSTALL_PREFIX}/python-host --enable-optimizations)
-    set( Python_Build_Command ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS})
-    set( Python_Install_Command ${EXTERNAL_MAKE_EXECUTABLE} install )
-  else()
-    if( WIN32 )
-      # Run build.bat inside the Visual Studio developer environment (see
-      # external_vsdevenv_wrapper()). CPython's PCbuild/python.props only maps
-      # Visual Studio versions it knows to a platform toolset and otherwise
-      # falls back to v140 (VS 2015) - e.g. CPython 3.13 with VS 2026. Therefore
-      # pass the toolset of the compiler used for this build explicitly, as
-      # environment variable (MSBuild reads environment variables as properties;
-      # "/p:PlatformToolset=..." would be split at "=" by the batch files).
-      external_vsdevenv_wrapper(PYTHON_RUN)
-      set( Python_Configure_Command ${CMAKE_COMMAND} -E env)
-      if( MSVC_TOOLSET_VERSION )
-        list( APPEND Python_Configure_Command PlatformToolset=v${MSVC_TOOLSET_VERSION} )
-      endif()
-      list( APPEND Python_Configure_Command ${PYTHON_RUN} ${EXTERNAL_SOURCE_PREFIX}/python/PCbuild/build.bat)
-      set( Python_Build_Command ${CMAKE_COMMAND} -E echo "Skipping build step." )
-      set( Python_Install_Command ${CMAKE_COMMAND} -E echo "Skipping install step." )
+  if( WIN32 )
+    # Run build.bat inside the Visual Studio developer environment (see
+    # external_vsdevenv_wrapper()). CPython's PCbuild/python.props only maps
+    # Visual Studio versions it knows to a platform toolset and otherwise
+    # falls back to v140 (VS 2015) - e.g. CPython 3.13 with VS 2026. Therefore
+    # pass the toolset of the compiler used for this build explicitly, as
+    # environment variable (MSBuild reads environment variables as properties;
+    # "/p:PlatformToolset=..." would be split at "=" by the batch files).
+    # build.bat builds into PCbuild/amd64 of the source tree (and fetches the
+    # external libraries of CPython, e.g. OpenSSL, zlib, libffi, sqlite).
+    external_vsdevenv_wrapper(PYTHON_RUN)
+    set(Python_Configure_Command ${CMAKE_COMMAND} -E echo "Skipping configure step.")
+    set(Python_Build_Command ${CMAKE_COMMAND} -E env)
+    if( MSVC_TOOLSET_VERSION )
+      list(APPEND Python_Build_Command PlatformToolset=v${MSVC_TOOLSET_VERSION})
     endif()
+    list(APPEND Python_Build_Command
+      ${PYTHON_RUN} ${EXTERNAL_SOURCE_PREFIX}/python/PCbuild/build.bat -p x64 -c Release)
+    # Install with CPython's own layout tool (PC/layout): python.exe, Lib, DLLs,
+    # include and libs (dev files for embedding Python into itom), pip and venv.
+    set(PYTHON_BUILD_DIR ${EXTERNAL_SOURCE_PREFIX}/python/PCbuild/amd64)
+    set(Python_Install_Command
+      ${PYTHON_BUILD_DIR}/python.exe ${EXTERNAL_SOURCE_PREFIX}/python/PC/layout
+        --source ${EXTERNAL_SOURCE_PREFIX}/python
+        --build ${PYTHON_BUILD_DIR}
+        --copy ${PYTHON_INSTALL_DIR}
+        --preset-default
+        --include-dev
+        --include-pip
+        --include-venv)
+    set(EXTERNAL_PYTHON_EXECUTABLE ${PYTHON_INSTALL_DIR}/python.exe)
+  else()
+    # CPython is an autotools project: configure + make (out-of-tree in BINARY_DIR)
+    set(Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/configure
+      --prefix=${PYTHON_INSTALL_DIR} --enable-optimizations)
+    set(Python_Build_Command ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS})
+    set(Python_Install_Command ${EXTERNAL_MAKE_EXECUTABLE} install)
+    set(EXTERNAL_PYTHON_EXECUTABLE ${PYTHON_INSTALL_DIR}/bin/python3)
   endif()
 
-  
-  set(proj python-host)
   ExternalProject_Add(
     ${proj}
     # Ninja: run the steps in the console pool, i.e. one external project at a
@@ -80,13 +97,31 @@ macro(compile_python)
     USES_TERMINAL_BUILD 1
     USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/python
-    BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/python-host
+    BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     DOWNLOAD_COMMAND ""
     DEPENDS python-fetch
     CONFIGURE_COMMAND ${Python_Configure_Command}
     BUILD_COMMAND ${Python_Build_Command}
     INSTALL_COMMAND ${Python_Install_Command}
   )
+
+  # pip packages: the requirements file is only rewritten if the list changed
+  # (file(CONFIGURE)), so the pip step only runs again after a change.
+  list(JOIN EXTERNAL_PYTHON_PIP_PACKAGES "\n" _python_requirements)
+  set(PYTHON_REQUIREMENTS_FILE ${CMAKE_BINARY_DIR}/external/python-requirements.txt)
+  file(CONFIGURE OUTPUT ${PYTHON_REQUIREMENTS_FILE} CONTENT "${_python_requirements}\n" @ONLY)
+  ExternalProject_Add_Step(${proj} ensurepip
+    COMMAND ${EXTERNAL_PYTHON_EXECUTABLE} -m ensurepip --upgrade
+    DEPENDEES install
+    USES_TERMINAL 1
+  )
+  ExternalProject_Add_Step(${proj} pip-packages
+    COMMAND ${EXTERNAL_PYTHON_EXECUTABLE} -m pip install --upgrade -r ${PYTHON_REQUIREMENTS_FILE}
+    DEPENDEES ensurepip
+    DEPENDS ${PYTHON_REQUIREMENTS_FILE}
+    USES_TERMINAL 1
+  )
+
   add_to_env(${proj}/lib)
   force_build(${proj})
 endmacro()

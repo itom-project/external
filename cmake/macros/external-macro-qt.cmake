@@ -91,6 +91,16 @@ macro(compile_qt)
       message(STATUS "Qt: ignoring MSYS2 prefixes ${_qt_ignore_prefixes}")
     endif()
   endif()
+  # Use the Python built by python-host (compile_python(), built before Qt): it has
+  # the packages required by QtWebEngine (e.g. html5lib), and Chromium's build is
+  # run with it as well.
+  set(QT_DEPENDS qt-fetch)
+  if(EXTERNAL_PYTHON_EXECUTABLE)
+    list(APPEND QT_EXTRA_CMAKE_ARGS "-DPython3_EXECUTABLE=${EXTERNAL_PYTHON_EXECUTABLE}")
+    if(TARGET python-host)
+      list(APPEND QT_DEPENDS python-host)
+    endif()
+  endif()
   set(QT_WEBENGINE_JOBS_ENV ${CMAKE_COMMAND} -E env NINJAFLAGS=-j${EXTERNAL_PARALLEL_JOBS})
   if(EXTERNAL_QT_SEPARATE_WEBENGINE)
     # QtWebEngine is not part of this build (built as qtwebengine-host below)
@@ -120,7 +130,7 @@ macro(compile_qt)
     USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qt
     DOWNLOAD_COMMAND ""
-    DEPENDS qt-fetch
+    DEPENDS ${QT_DEPENDS}
     LIST_SEPARATOR |
     CONFIGURE_COMMAND ${QT_CONFIGURE_JOBS_ENV} ${QT_RUN} ${QT_CONFIGURE_SCRIPT}
       #-xcb
