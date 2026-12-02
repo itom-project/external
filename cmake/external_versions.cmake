@@ -25,6 +25,8 @@ set(EXTERNAL_VERSION_PYTHON 3.13.3)
 set(EXTERNAL_VERSION_NUMPY 1.26.2)
 set(EXTERNAL_VERSION_FFMPEG 5.1.4)
 set(EXTERNAL_VERSION_GSTREAMER 1.22.12)
+# GLib: used by GStreamer (glib-2.0 >= 2.62 for GStreamer 1.22).
+set(EXTERNAL_VERSION_GLIB 2.86.5)
 # Pinned vcpkg release tag, kept in lockstep with the baseline commit in external/vcpkg-configuration.json
 set(EXTERNAL_VERSION_VCPKG 2025.12.12)
 # OpenCV: latest 4.x release. OpenCV 5 splits calib3d and drops the remaining C API,
@@ -37,7 +39,7 @@ set(EXTERNAL_VERSION_QT 6.12.0)
 # Only used for Qt >= 6.12; for older Qt, qtwebengine is a submodule of qt5.git.
 set(EXTERNAL_VERSION_QTWEBENGINE 6.140.0)
 
-set(EXTERNAL_VERSION_GLEW 2.1.0)
+set(EXTERNAL_VERSION_GLEW 2.2.0)
 set(EXTERNAL_VERSION_EIGEN 3.4.0)
 set(EXTERNAL_VERSION_FLANN 1.9.2)
 set(EXTERNAL_VERSION_PCAP 1.10.4)

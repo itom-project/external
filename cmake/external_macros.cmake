@@ -110,7 +110,7 @@ endmacro()
 # (Qt configure, vcpkg, CPython's build.bat).
 #
 # vcvars64.bat keeps the existing PATH order, so an MSYS2/MinGW cmake.exe /
-# ninja.exe on PATH (needed for FLANN) would still win - MSYS2's cmake.exe
+# ninja.exe on PATH (if MSYS2 is installed) would still win - MSYS2's cmake.exe
 # generates broken rc.exe calls for MSVC (RC1107). The wrapper therefore puts
 # the CMake and Ninja bundled with Visual Studio first.
 #
@@ -156,6 +156,7 @@ endfunction()
 
 include(macros/external-macro-vcpkg)
 include(macros/external-macro-ffmpeg)
+include(macros/external-macro-glib)
 include(macros/external-macro-gstreamer)
 include(macros/external-macro-opencv)
 

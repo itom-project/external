@@ -19,7 +19,6 @@ SOURCE_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"   # itomProject root
 BUILD_DIR="$(dirname "${SOURCE_DIR}")/build/itomProject"
 BUILD_TYPE="Release"
 JOBS="$(nproc)"
-HELPVIEWER="ON"
 INSTALL_DEPS=0
 CHECK_ONLY=0
 GENERATOR=""
@@ -56,8 +55,6 @@ Options:
                          (EXTERNAL_PARALLEL_JOBS, default: ${JOBS} = number of cores).
                          QtWebEngine needs about 2-4 GB RAM per job, so choose a lower value
                          on machines with little memory, e.g. RAM in GB / 4.
-      --no-helpviewer    build Qt without QtWebEngine (sets BUILD_WITH_HELPVIEWER=OFF and
-                         PLUGIN_plotlyPlot=OFF); much faster and less memory hungry
   -G, --generator NAME   CMake generator (default: CMake's default, e.g. "Unix Makefiles")
       --install-deps     install missing Ubuntu packages with 'sudo apt install'
       --check-deps       only check the required Ubuntu packages and exit
@@ -80,7 +77,6 @@ while [[ $# -gt 0 ]]; do
         -b|--build) BUILD_DIR="$2"; shift 2 ;;
         -t|--build-type) BUILD_TYPE="$2"; shift 2 ;;
         -j|--jobs) JOBS="$2"; shift 2 ;;
-        --no-helpviewer) HELPVIEWER="OFF"; shift ;;
         -G|--generator) GENERATOR="$2"; shift 2 ;;
         --install-deps) INSTALL_DEPS=1; shift ;;
         --check-deps) CHECK_ONLY=1; shift ;;
@@ -100,10 +96,7 @@ is_positive_int "${JOBS}" || die "--jobs must be a positive integer, got '${JOBS
 # 1. Ubuntu packages
 # ---------------------------------------------------------------------------------------
 PACKAGES=("${PKGS_TOOLS[@]}" "${PKGS_FFMPEG[@]}" "${PKGS_FLANN[@]}" "${PKGS_LIBUSB[@]}"
-    "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}")
-if [[ "${HELPVIEWER}" == "ON" ]]; then
-    PACKAGES+=("${PKGS_WEBENGINE[@]}")
-fi
+    "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}" "${PKGS_WEBENGINE[@]}")
 
 for tool in cmake git python3; do
     command -v "${tool}" >/dev/null 2>&1 || die "'${tool}' not found (e.g. sudo apt install ${tool})"
@@ -144,15 +137,10 @@ CMAKE_ARGS=(
     -S "${SOURCE_DIR}"
     -B "${BUILD_DIR}"
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}"
-    -DBUILD_QTVERSION=Qt6
     -DENABLE_ITOM_EXTERNAL=ON
     -DBUILD_ITOM_EXTERNAL=ON
     -DEXTERNAL_PARALLEL_JOBS="${JOBS}"
-    -DBUILD_WITH_HELPVIEWER="${HELPVIEWER}"
 )
-if [[ "${HELPVIEWER}" == "OFF" ]]; then
-    CMAKE_ARGS+=(-DPLUGIN_plotlyPlot=OFF)
-fi
 if [[ -n "${GENERATOR}" ]]; then
     CMAKE_ARGS+=(-G "${GENERATOR}")
 fi

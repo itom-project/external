@@ -1,25 +1,7 @@
 {
-  "$comment": "Provides prebuilt MSVC-ABI libraries for GStreamer's Meson build on Windows, so it resolves them via pkg-config instead of downloading and building them itself (see external/cmake/macros/external-macro-gstreamer.cmake). libsoup, lame and dv are intentionally NOT listed here: vcpkg's libsoup port is libsoup3 (libsoup-3.0.pc) while GStreamer's wrap needs libsoup-2.4, and lame/dv have no vcpkg port at all -- those three keep using Meson's wrap-fallback source build.",
+  "$comment": "Provides prebuilt MSVC-ABI libraries on Windows: lz4 for FLANN (cmake/macros/external-macro-flann.cmake), plus pkgconf to find it. FFmpeg, GStreamer and GLib are not built on Windows.",
   "dependencies": [
-    "glib",
-    "pango",
-    "cairo",
-    "harfbuzz",
-    "freetype",
-    "fontconfig",
-    "fribidi",
-    "libxml2",
-    "libpng",
-    "libjpeg-turbo",
-    "sqlite3",
-    "zlib",
-    "libffi",
-    "pcre2",
-    "libogg",
-    "libvorbis",
-    "opus",
-    "graphene",
-    "libpsl",
+    "lz4",
     {
       "name": "pkgconf",
       "host": true

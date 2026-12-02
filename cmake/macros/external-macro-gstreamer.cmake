@@ -17,7 +17,9 @@
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
 # https://github.com/smfrpc/smf/blob/master/CMakeLists.txt.in
-# winget install --id=mesonbuild.meson  -e
+# GStreamer is only built on Linux/macOS, where OpenCV uses it as video backend.
+# On Windows, OpenCV is built without GStreamer (videoio uses Media Foundation and
+# DirectShow), see external_setup.cmake and external-macro-opencv.cmake.
 #
 # Gstreamer fetch
 #
@@ -41,6 +43,10 @@ endmacro()
 macro(compile_gstreamer)
   set(proj gstreamer-host)
 
+  if(WIN32)
+    message(FATAL_ERROR "GStreamer is not built on Windows (OpenCV uses Media Foundation / DirectShow there).")
+  endif()
+
   find_program(Meson_EXECUTABLE meson)
   if(NOT Meson_EXECUTABLE)
     message(FATAL_ERROR "GStreamer: 'meson' is required to build GStreamer (e.g. 'pip install meson'). "
@@ -53,52 +59,14 @@ macro(compile_gstreamer)
       "Alternatively install GStreamer from your package manager or disable it with -DEXTERNAL_WITH_GSTREAMER=OFF.")
   endif()
 
-  if( WIN32 )
-    #set(GSTREAMER_ARGS
-    #--default-library=static
-    #--buildtype=release
-    #-Dauto_features=disabled
-    #-Dgst-full-libraries="app,video"
-    #-Dgst-full-plugins="coreelements;udp;rtp"
-    #-Dbase=enabled
-    #-Dgood=enabled
-    #-Dbad=enabled
-    #"-Dgst-plugins-base:videoconvertscale=enabled"
-    #"-Dgst-plugins-base:app=enabled"
-    #"-Dgst-plugins-base:playback=enabled"
-    #"-Dgst-plugins-good:rtp=enabled"
-    #"-Dgst-plugins-good:udp=enabled"
-    #"-Dgst-plugins-base:playback=enabled"
-    #)
-    set(GSTREAMER_ARGS
-    --buildtype=release
-    -Dpython=disabled
-    -Dlibav=disabled
-    -Dlibnice=disabled
-    -Dbase=enabled
-    -Dgood=enabled
-    -Dugly=disabled
-    -Dbad=disabled
-    -Ddevtools=disabled
-    -Dges=disabled
-    -Drtsp_server=disabled
-    -Dvaapi=disabled
-    -Dsharp=disabled
-    -Drs=disabled
-    -Dgst-examples=disabled
-    -Dtls=disabled
-    -Dqt5=disabled
-    -Dtools=disabled
-    )
-  else( WIN32 )
-    # Minimal GStreamer for OpenCV: core, gst-plugins-base (app, video, audio, pbutils,
-    # riff libraries) and the plugins needed for decoding, conversion and streaming.
-    # auto_features=disabled switches off every optional plugin; otherwise meson builds
-    # old copies of cairo, pango, harfbuzz, ogg, vorbis, opus, lame, libdv, libxml2, orc...
-    # as fallback subprojects, which do not compile with GCC >= 15 (C23 default).
-    # --wrap-mode=nodownload: never download such fallbacks; glib, gobject and zlib
-    # come from the system (libglib2.0-dev, zlib1g-dev).
-    set(GSTREAMER_ARGS
+  # Minimal GStreamer for OpenCV: core, gst-plugins-base (app, video, audio, pbutils,
+  # riff libraries) and the plugins needed for decoding, conversion and streaming.
+  # auto_features=disabled switches off every optional plugin; otherwise meson builds
+  # old copies of cairo, pango, harfbuzz, ogg, vorbis, opus, lame, libdv, libxml2, orc...
+  # as fallback subprojects, which do not compile with GCC >= 15 (C23 default).
+  # --wrap-mode=nodownload: never download such fallbacks; glib, gobject and zlib
+  # come from the system (libglib2.0-dev, zlib1g-dev).
+  set(GSTREAMER_ARGS
     --buildtype=release
     --wrap-mode=nodownload
     -Dauto_features=disabled
@@ -151,46 +119,26 @@ macro(compile_gstreamer)
     -Dgst-plugins-good:v4l2=enabled
     -Dgst-plugins-good:videofilter=enabled
     -Dgst-plugins-good:y4m=enabled
-    )
-  endif( WIN32 )
+  )
 
-  # Resolve dependencies (glib, pango, cairo, harfbuzz, ...) against vcpkg's
-  # prebuilt MSVC-ABI libraries instead of MSYS2's mismatched-ABI pkg-config,
-  # or Meson's own wrap/source-download fallback. See external/vcpkg.json.
-  # Also put vcpkg's glib host tools (glib-mkenums, glib-genmarshal, ...) and
-  # its runtime DLL dir on PATH: without this, find_program('glib-mkenums')
-  # fails and Meson falls back to building glib as an internal subproject
-  # just to get that tool -- which then collides with the glib-2.0 dependency
-  # already resolved via pkg-config above ("Tried to override dependency
-  # 'glib-2.0' which has already been resolved").
-  # ExternalProject_Add re-splits COMMAND arguments on ";" when it expands
-  # ${GSTREAMER_ENV} below, so every real ";" already inside $ENV{PATH} has
-  # to become the generator-expression placeholder too -- otherwise only
-  # the two separators we add ourselves survive and PATH gets shredded into
-  # dozens of bogus, space-joined argv entries.
-  if( WIN32 )
-    # The MSVC-ABI dependencies (glib, pkgconf, ...) are provided by vcpkg-host.
-    string(REPLACE ";" "$<SEMICOLON>" GSTREAMER_HOST_PATH "$ENV{PATH}")
-
+  # Dependencies (GLib, zlib) come from the system via pkg-config. Install directly
+  # into the prefix with a plain lib/ directory, so that lib/pkgconfig is found by
+  # OpenCV.
+  set(GSTREAMER_ENV "")
+  set(GSTREAMER_DEPENDS gstreamer-fetch)
+  if(TARGET glib-host)
+    # no system GLib: use glib-host
+    list(APPEND GSTREAMER_DEPENDS glib-host)
     set(GSTREAMER_ENV
       ${CMAKE_COMMAND} -E env
-      "PATH=${VCPKG_INSTALLED_DIR}/tools/glib$<SEMICOLON>${VCPKG_INSTALLED_DIR}/bin$<SEMICOLON>${GSTREAMER_HOST_PATH}"
-      "PKG_CONFIG=${VCPKG_PKGCONF_EXECUTABLE}"
-      "PKG_CONFIG_PATH=${VCPKG_PKGCONFIG_DIR}"
+      --modify "PKG_CONFIG_PATH=path_list_prepend:${EXTERNAL_INSTALL_PREFIX}/glib-host/lib/pkgconfig"
+      --modify "PATH=path_list_prepend:${EXTERNAL_INSTALL_PREFIX}/glib-host/bin"
       --
     )
-    set(GSTREAMER_DEPENDS gstreamer-fetch vcpkg-host)
-    set(GSTREAMER_INSTALL_ARGS --destdir ${EXTERNAL_INSTALL_PREFIX}/${proj})
-  else( WIN32 )
-    # Dependencies come from the system (pkg-config); install directly into the
-    # prefix with a plain lib/ directory, so that lib/pkgconfig is found by OpenCV.
-    set(GSTREAMER_ENV "")
-    set(GSTREAMER_DEPENDS gstreamer-fetch)
-    list(APPEND GSTREAMER_ARGS
-      --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj}
-      --libdir=lib)
-    set(GSTREAMER_INSTALL_ARGS "")
-  endif( WIN32 )
+  endif()
+  list(APPEND GSTREAMER_ARGS
+    --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj}
+    --libdir=lib)
 
   ExternalProject_Add(
     ${proj}
@@ -207,12 +155,10 @@ macro(compile_gstreamer)
     BUILD_COMMAND
       ${GSTREAMER_ENV} ${Meson_EXECUTABLE} compile -C ${EXTERNAL_BUILD_PREFIX}/${proj} -j ${EXTERNAL_PARALLEL_JOBS}
     INSTALL_COMMAND
-      ${GSTREAMER_ENV} ${Meson_EXECUTABLE} install -C ${EXTERNAL_BUILD_PREFIX}/${proj} ${GSTREAMER_INSTALL_ARGS}
+      ${GSTREAMER_ENV} ${Meson_EXECUTABLE} install -C ${EXTERNAL_BUILD_PREFIX}/${proj}
     )
 
-  if(NOT WIN32)
-    add_to_env(${proj}/lib)
-  endif()
+  add_to_env(${proj}/lib)
 
 endmacro()
 

@@ -31,7 +31,7 @@ list(JOIN EXTERNAL_FFMEPG_FIND_COMPONENTS ", " EXTERNAL_FFMEPG_MODULES)
 #   qttools        UiTools Designer Help LinguistTools
 #   qttranslations Qt's own translations (requires qttools)
 #   qtwebengine    WebEngineWidgets (itom help viewer, plotlyPlot designer plugin),
-#                  only if BUILD_WITH_HELPVIEWER is ON. Since Qt 6.12 it is no longer
+#                  always built. Since Qt 6.12 it is no longer
 #                  part of qt5.git and is built as separate project qtwebengine-host
 #                  (see external-macro-qt.cmake, EXTERNAL_QT_SEPARATE_WEBENGINE).
 #   qtdeclarative  mandatory dependency of qtwebengine (QtWebEngine requires Qt::Quick)
@@ -44,14 +44,12 @@ set(EXTERNAL_QT_MODULES
   qttools
   qttranslations
 )
+list(APPEND EXTERNAL_QT_MODULES qtshadertools qtdeclarative)
 set(EXTERNAL_QT_SEPARATE_WEBENGINE OFF)
-if(BUILD_WITH_HELPVIEWER)
-  list(APPEND EXTERNAL_QT_MODULES qtshadertools qtdeclarative)
-  if(EXTERNAL_VERSION_QT VERSION_LESS 6.12)
-    list(APPEND EXTERNAL_QT_MODULES qtwebengine)
-  else()
-    set(EXTERNAL_QT_SEPARATE_WEBENGINE ON)
-  endif()
+if(EXTERNAL_VERSION_QT VERSION_LESS 6.12)
+  list(APPEND EXTERNAL_QT_MODULES qtwebengine)
+else()
+  set(EXTERNAL_QT_SEPARATE_WEBENGINE ON)
 endif()
 
 #BOOST

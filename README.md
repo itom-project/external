@@ -1,42 +1,177 @@
 # itom-external project #
 
-welcome to the open source software **itom**. It allows operating measurement systems with multiple hardware components, like cameras, AD-converters, actuators, motor stages as well as handling your lab automation. The graphical user interface provides a quick and easy access to all components, complex measurement tasks and algorithms can be scripted using the embedded python scripting language and self-defined user interfaces finally provide a possibility to adapt **itom** to your special needs. External hardware or algorithms are added to **itom** by an integrated plugin system.
+Welcome to the open source software **itom**. It allows operating measurement systems with multiple hardware components, like cameras, AD-converters, actuators, motor stages as well as handling your lab automation. The graphical user interface provides a quick and easy access to all components, complex measurement tasks and algorithms can be scripted using the embedded python scripting language and self-defined user interfaces finally provide a possibility to adapt **itom** to your special needs. External hardware or algorithms are added to **itom** by an integrated plugin system.
 
-In order to learn more about **itom**, see the official homepage [itom.bitbucket.io](http://itom.bitbucket.io) or read the [user documentation](http://itom.bitbucket.io/latest/docs/)
+In order to learn more about **itom**, see the official homepage [itom.bitbucket.io](http://itom.bitbucket.io) or read the [user documentation](http://itom.bitbucket.io/latest/docs/).
 
 ### What is this repository for? ###
 
-This repository is the includes the superbuild instructions to add the external depencies for the **itom-project**,
-which are currently comprising:
+This repository contains the CMake superbuild of the external dependencies of the
+**itom-project**. Every external is downloaded, built and installed to
+`<build>/external/Install/<name>-host`, unless it is already installed there.
 
-* FFMpeg
-* GStreamer
-* OpenCV
-* Qt
-* Boost
-* Eigen
-* PCAP
-* FLANN
-* VTK
-* PCL
+| External    | Windows | Linux | Used by                                                       |
+| ----------- | :-----: | :---: | --------------------------------------------------------------|
+| Qt          |    X    |   X   | itom, plugins, designer plugins                               |
+| QtWebEngine |    X    |   X   | help viewer, plotlyPlot designer plugin (always built)        |
+| Python      |    X    |   X   | itom's embedded Python                                        |
+| OpenCV      |    X    |   X   | itom, plugins (e.g. OpenCVGrabber)                            |
+| VTK         |    X    |   X   | PCL, vtk3dVisualizer designer plugin                          |
+| PCL         |    X    |   X   | point cloud support in itom, PclTools plugin                  |
+| Boost       |    X    |   X   | PCL                                                           |
+| Eigen       |    X    |   X   | PCL                                                           |
+| FLANN       |    X    |   X   | PCL                                                           |
+| qhull       |    X    |   X   | PCL                                                           |
+| GLEW        |    X    |   X   | dispWindow plugin                                             |
+| libusb      |    X    |   X   | USB plugins (e.g. LibUSB, AvantesAvaSpec, CyUSB, DslrRemote)  |
+| GenICam     |    X    |   X   | GenICam plugin                                                |
+| FFmpeg      |    –    |   X   | OpenCV video I/O backend                                      |
+| GStreamer   |    –    |   X   | OpenCV video I/O backend (optional)                           |
+| GLib        |    –    |   X   | GStreamer (only built if the system has no GLib)              |
 
+FFmpeg, GStreamer and GLib are not built on Windows: OpenCV uses the video backends of
+Windows there (see [OpenCV video I/O](#opencv-video-io)).
 
 ### How do I get set up? ###
 
-Clone this repositoriy and initialize the submodules and update them:
+Clone this repository:
 
     git clone git@github.com:itom-project/xternal.git
 
-or use the main project to complete an All-In-Build, comprsing **xternals**, **itom**core, **plugins** and **designerplugins** submodules:
+or use the main project for an all-in-one build of the externals, **itom** core,
+**plugins** and **designerplugins** (all submodules):
 
     git clone --recursive --remote git@github.com:itom-project/itom.git
     cd itom
     git submodule foreach --recursive git checkout master
 
+The externals are built as part of **itomProject** (the umbrella repository containing
+this repository as submodule `external`).
+
+### Building ###
+
+The build works the same way on all platforms:
+
+    cmake -S itomProject -B build/itomProject \
+          -DENABLE_ITOM_EXTERNAL=ON -DBUILD_ITOM_EXTERNAL=ON
+    cmake --build build/itomProject --config Release --parallel 1
+    cmake -S itomProject -B build/itomProject     # externals are found now
+
+Every external project uses `EXTERNAL_PARALLEL_JOBS` jobs itself, therefore the top level
+build runs them one after another (`--parallel 1`). As long as an external is missing,
+configuring itomProject stops after the external projects; after a successful build, the
+second configure run finds them and continues with itom, plugins and designer plugins.
+Qt (including QtWebEngine) is always built first; the other externals wait for it.
+
+#### CMake options ####
+
+| Option                         | Default         | Meaning                                                 |
+| ------------------------------ | --------------- | ------------------------------------------------------- |
+| `EXTERNAL_PARALLEL_JOBS`       | number of cores | maximum parallel jobs of every external build (also Qt / QtWebEngine), see [Memory](#memory) |
+| `EXTERNAL_WITH_GSTREAMER`      | `ON`            | find or build GStreamer and enable it in OpenCV (Linux only) |
+| `EXTERNAL_WITH_GLEW`           | `ON`            | find or build GLEW                                      |
+| `EXTERNAL_UPDATE_DISCONNECTED` | `ON`            | do not git-update the checkouts on every build; set `OFF` once after changing a version |
+| `EXTERNAL_FORCE_BUILD`         | `OFF`           | build and install every external again on each build (only for development of the externals) |
+| `EXTERNAL_REGISTER_LD_PATHS`   | `OFF`           | Linux: register the library directories in `/etc/ld.so.conf.d` (calls sudo) |
+| `EXTERNAL_MSYS2_ROOT`          | `C:/msys64`     | Windows: MSYS2 installation that is hidden from all builds, if installed |
+
+#### Memory ####
+
+QtWebEngine (Chromium) needs about 2-4 GB RAM per compile job, and Qt's precompiled
+headers need a lot of memory with MSVC, too. On machines with little memory limit the
+number of jobs, e.g. to *RAM in GB / 3*: `-DEXTERNAL_PARALLEL_JOBS=10` (Linux script:
+`--jobs 10`). Example: with 32 GB RAM, 24 jobs ran out of memory while compiling Qt with
+MSVC (`C1076: internal heap limit reached`), 12 jobs work. If the build was killed,
+re-run the build command; finished steps are not repeated. `-UEXTERNAL_PARALLEL_JOBS`
+returns to the number of cores.
+
+#### Library path ####
+
+Before running itom, add the library directories of the externals to the library path:
+
+    source <build>/external/itom_external_env.sh        # Linux
+    call <build>\external\itom_external_env.bat         # Windows
+
+#### OpenCV video I/O ####
+
+| Platform | Video I/O backends of OpenCV (`videoio`)                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Windows  | Media Foundation (MSMF) and DirectShow (DSHOW), both part of Windows                                 |
+| Linux    | FFmpeg (video files and streams), GStreamer (pipelines, e.g. network streams and V4L2 cameras), V4L2 |
+
+On Windows, OpenCV is configured with `WITH_FFMPEG=OFF`, `WITH_GSTREAMER=OFF` and
+`OPENCV_FFMPEG_SKIP_DOWNLOAD=ON`, so it also does not download its prebuilt FFmpeg plugin.
+On Linux, OpenCV finds FFmpeg and GStreamer via pkg-config.
+
+
+### Building on Windows ###
+
+Tested on Windows 11 with Visual Studio Community 2026 (MSVC 14.52, toolset v145) and
+CMake 4.5.
+
+#### Requirements ####
+
+* **Visual Studio 2026** with the C++ toolset v145 and the Windows 11 SDK:
+
+      winget install -e --id Microsoft.VisualStudio.Community --override "--passive --norestart --add Microsoft.VisualStudio.Component.VC.CoreIde --add Microsoft.VisualStudio.Component.VC.14.52.18.0.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.26100"
+
+* **CMake** 4.x and **Git**.
+* **QtWebEngine** additionally requires flex, bison, gperf, 64-bit Node.js 20 or newer,
+  and the Python package `html5lib`. Without them, QtWebEngine's configure step only
+  builds QtPdf, and itom does not find Qt's `WebEngineWidgets`.
+
+Optionally, Visual Studio Code as editor:
+
+    winget install -e --id Microsoft.VisualStudioCode
+
+MSYS2 is not required. If it is installed, the superbuild keeps its MinGW tools and
+libraries out of the MSVC builds (see footnote ¹ below). Use CMake from
+`C:\Program Files\CMake\bin` (or Visual Studio's), not the `cmake.exe` of MSYS2.
+
+#### Configure ####
+
+    cmake -S itomProject -B build/itomProject -G "Visual Studio 18 2026" -A x64 ^
+          -DENABLE_ITOM_EXTERNAL=ON -DBUILD_ITOM_EXTERNAL=ON
+    cmake --build build/itomProject --config Release --parallel 1
+
+#### Build systems and compilers ####
+
+All externals are compiled with MSVC (toolset v145). They are driven by different build
+systems:
+
+| External              | Build driver                      | Generator / build tool       | Compiler         |
+| --------------------- | ----------------------------------| ---------------------------- | -----------------|
+| Qt                    | `configure.bat` → CMake ¹         | Ninja (VS bundle)            | MSVC             |
+| QtWebEngine           | `qt-configure-module.bat`         |                              |                  |
+|                       | → CMake + Chromium's GN ¹         | Ninja (VS bundle)            | MSVC             |
+| VTK                   | CMake                             | VS2026 / MSBuild             | MSVC             |
+| PCL                   | CMake                             | VS2026 / MSBuild             | MSVC             |
+| OpenCV                | CMake                             | VS2026 / MSBuild             | MSVC             |
+| FLANN                 | CMake (lz4 from vcpkg ³)          | VS2026 / MSBuild             | MSVC             |
+| GLEW                  | CMake                             | VS2026 / MSBuild             | MSVC             |
+| qhull                 | CMake                             | VS2026 / MSBuild             | MSVC             |
+| libusb                | CMake                             | VS2026 / MSBuild             | MSVC             |
+| Eigen                 | CMake (header only)               | VS2026 / MSBuild             | –                |
+| Boost                 | `bootstrap.bat` + b2              | b2                           | MSVC ²           |
+| Python                | `PCbuild\build.bat` ¹             | MSBuild                      | MSVC ²           |
+| vcpkg packages ³      | `vcpkg install` ¹                 | CMake + Ninja (VS bundled)   | MSVC             |
+| GenICam               | prebuilt binaries, only extracted | –                            | prebuilt (VC141) |
+
+¹ Runs inside the Visual Studio x64 developer environment (`vcvars64.bat`), with the CMake
+and Ninja bundled with Visual Studio first on `PATH`. If MSYS2 is on `PATH`, its `cmake.exe`,
+`ninja.exe` and `gcc` would otherwise be picked up, and MSVC cannot use what they produce.
+
+² The toolset is taken from the compiler used for the build (`MSVC_TOOLSET_VERSION`), so no
+Visual Studio version is hardcoded.
+
+³ vcpkg only provides the prebuilt MSVC library lz4 for FLANN (and pkgconf to find it). It
+is only run if FLANN has to be built. FLANN's install contains `lz4.h`, `lz4hc.h` and
+`lz4.dll`, so it is self-contained for PCL and itom.
+
+
 ### Building on Ubuntu ###
 
-The externals are built as part of **itomProject** (the umbrella repository containing
-this repository as submodule `external`). Tested on Ubuntu 26.04 with CMake 4.2 and GCC 15.
+Tested on Ubuntu 26.04 with CMake 4.2 and GCC 15.
 
 #### Quick start ####
 
@@ -53,10 +188,12 @@ Important options (see `--help` for all):
 | Option              | Meaning                                                              |
 | ------------------- | -------------------------------------------------------------------- |
 | `-b, --build DIR`   | build directory                                                      |
-| `-j, --jobs N`      | maximum parallel jobs of every external build (default: number of cores), see *Memory* below |
-| `--no-helpviewer`   | build Qt without QtWebEngine (much faster, less memory)              |
+| `-j, --jobs N`      | maximum parallel jobs of every external build (default: number of cores), see [Memory](#memory) |
 | `--install-deps`    | install missing packages with `sudo apt install`                     |
 | `--check-deps`      | only check the required packages                                     |
+
+Run the script and the build as normal user, not with `sudo`; otherwise the build
+directory belongs to root.
 
 #### Required packages ####
 
@@ -79,65 +216,39 @@ Important options (see `--help` for all):
         libxcb-xkb-dev libxkbcommon-dev libxkbcommon-x11-dev \
         libgl1-mesa-dev libegl1-mesa-dev libglu1-mesa-dev libdrm-dev libgbm-dev
 
-    # QtWebEngine (only if BUILD_WITH_HELPVIEWER=ON, the default)
+    # QtWebEngine (always built)
     sudo apt install -y gperf nodejs python3-html5lib libnss3-dev libxshmfence-dev libxkbfile-dev \
         libxcomposite-dev libxdamage-dev libxrandr-dev libxtst-dev libxss-dev libasound2-dev \
         libpulse-dev libcups2-dev libpci-dev libxcb-dri3-dev libxcursor-dev
 
 The same list is used by `script/build_externals_ubuntu.sh`; keep both in sync.
 
-GStreamer is built from source with meson as minimal build for OpenCV (core,
-gst-plugins-base and some gst-plugins-good plugins), without optional third party
-libraries. Alternatively, the distribution packages are used if they are installed
-(`sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`).
+#### FFmpeg and GStreamer ####
 
-Run the script and the build as normal user, not with `sudo`; otherwise the build
-directory belongs to root.
+On Linux, FFmpeg and GStreamer are the video I/O backends of OpenCV: FFmpeg for reading
+and writing video files and streams, GStreamer for GStreamer pipelines (e.g. network
+streams and V4L2 cameras). Both are found by OpenCV via pkg-config.
 
-#### Manual build ####
+* FFmpeg is built from source (with x264 and x265).
+* GStreamer is built from source with meson as minimal build for OpenCV (core,
+  gst-plugins-base and some gst-plugins-good plugins), without optional third party
+  libraries. Alternatively, the distribution packages are used if they are installed
+  (`sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`).
+  GStreamer can be disabled with `-DEXTERNAL_WITH_GSTREAMER=OFF`.
+* GLib (needed by GStreamer) is taken from the system (`libglib2.0-dev`); it is only
+  built from source if it is missing.
 
-    cmake -S itomProject -B build/itomProject -DBUILD_QTVERSION=Qt6 \
-          -DENABLE_ITOM_EXTERNAL=ON -DBUILD_ITOM_EXTERNAL=ON
-    cmake --build build/itomProject --parallel 1
-    cmake -S itomProject -B build/itomProject     # externals are found now
-
-Every external project uses `EXTERNAL_PARALLEL_JOBS` jobs itself, therefore the top level
-build runs them one after another (`--parallel 1`). As long as an external is missing,
-configuring itomProject stops after the external projects; after a successful build, the
-second configure run finds them and continues with itom, plugins and designer plugins.
-
-CMake options of the superbuild:
-
-| Option                       | Default         | Meaning                                                 |
-| ---------------------------- | --------------- | ------------------------------------------------------- |
-| `EXTERNAL_PARALLEL_JOBS`     | number of cores | maximum parallel jobs of every external build (also Qt / QtWebEngine) |
-| `BUILD_WITH_HELPVIEWER`      | `ON`            | build Qt with QtWebEngine (help viewer, plotlyPlot)     |
-| `EXTERNAL_WITH_GSTREAMER`    | `ON`            | find or build GStreamer and enable it in OpenCV         |
-| `EXTERNAL_UPDATE_DISCONNECTED` | `ON`         | do not git-update the checkouts on every build; set `OFF` once after changing a version |
-| `EXTERNAL_FORCE_BUILD`       | `OFF`           | build and install every external again on each build (only for development of the externals) |
-| `EXTERNAL_REGISTER_LD_PATHS` | `OFF`           | register the library directories in `/etc/ld.so.conf.d` (calls sudo) |
-
-#### Memory ####
-
-QtWebEngine (Chromium) needs about 2-4 GB RAM per compile job. On machines with little
-memory limit the number of jobs, e.g. to *RAM in GB / 4*: `--jobs 4` or
-`-DEXTERNAL_PARALLEL_JOBS=4`. If the build was killed, re-run the build command; finished
-steps are not repeated. `-UEXTERNAL_PARALLEL_JOBS` returns to the number of cores.
-
-#### Library path ####
-
-The externals are installed to `<build>/external/Install/<name>-host`. Before running itom,
-add their library directories to the library path:
-
-    source <build>/external/itom_external_env.sh
 
 ### Recognition ###
-This project is based on [Superbuild](https://github.com/willperkins/pcl-superbuild) **PCL-Superbuild** by Will Perkins.
+
+This project is based on [PCL-Superbuild](https://github.com/willperkins/pcl-superbuild)
+by Will Perkins (CMake build scripts for cross compiling PCL and its dependencies for
+Android and iOS).
 
 
 ### Contribution ###
 
-You are welcome to use and test **itom**. If you want to you are invited to participate in the development of **itom** or some of its plugins. If you found any bug, feel free to post an issue.
+You are welcome to use and test **itom**. If you want to, you are invited to participate in the development of **itom** or some of its plugins. If you found any bug, feel free to post an issue.
 
 
 ### Contact ###
@@ -152,12 +263,9 @@ You are welcome to use and test **itom**. If you want to you are invited to part
 
 > Germany
 
-in co-operation with 
+in co-operation with
 > [twip Optical Solutions GmbH](http://www.twip-os.com)
 
 > Stuttgart
 
 > Germany
-
-
-CMake build scripts for cross compiling PCL and its dependencies for Android and iOS.    

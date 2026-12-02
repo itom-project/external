@@ -30,7 +30,9 @@ set(EXTERNAL_REPO_FFMPEG https://github.com/FFmpeg/FFmpeg.git)
 set(EXTERNAL_REPO_GSTREAMER https://github.com/GStreamer/gstreamer.git)
 set(EXTERNAL_REPO_VCPKG https://github.com/microsoft/vcpkg.git)
 
-set(EXTERNAL_REPO_GLEW https://github.com/nigels-com/glew/releases/download/glew-2.2.0/glew-2.2.0.zip)
+set(EXTERNAL_REPO_GLIB https://gitlab.gnome.org/GNOME/glib.git)
+
+set(EXTERNAL_REPO_GLEW https://github.com/nigels-com/glew/releases/download/glew-${EXTERNAL_VERSION_GLEW}/glew-${EXTERNAL_VERSION_GLEW}.zip)
 set(EXTERNAL_REPO_EIGEN https://gitlab.com/libeigen/eigen.git)
 set(EXTERNAL_REPO_FLANN https://github.com/flann-lib/flann.git)
 set(EXTERNAL_REPO_PCAP https://github.com/the-tcpdump-group/libpcap.git)

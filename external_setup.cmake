@@ -54,20 +54,21 @@ if(POLICY CMP0167)
     cmake_policy(SET CMP0167 NEW)
 endif()
 
-# Same option as in itom/Qitom/CMakeLists.txt (declared here already, since the
-# externals are processed first). Controls whether Qt is built with QtWebEngine.
-option(BUILD_WITH_HELPVIEWER "Build itom with help viewer for the itom documentation (only >= Qt 5.6.0)." ON)
+option(EXTERNAL_WITH_GSTREAMER "Find or build GStreamer (requires meson and ninja) and enable it in OpenCV (Linux/macOS only)." ON)
+# Windows: FFmpeg, GStreamer and GLib (only needed by GStreamer) are not used. OpenCV's video I/O uses Media
+# Foundation and DirectShow there (see external-macro-opencv.cmake).
+if(WIN32 AND EXTERNAL_WITH_GSTREAMER)
+    set(EXTERNAL_WITH_GSTREAMER OFF)
+endif()
+option(EXTERNAL_WITH_GLEW "Find or build GLEW (OpenGL extension loader, e.g. for the dispWindow plugin)." ON)
 
-option(EXTERNAL_WITH_GSTREAMER "Find or build GStreamer (requires meson and ninja) and enable it in OpenCV." ON)
-
-# MSYS2 is required on this machine to build another CMake-external project, but its
-# MinGW-built headers/libs (e.g. a pacman-installed boost/zlib) are ABI-incompatible
-# with the MSVC toolchain used here. If its bin directories are on PATH, CMake's
+# MSYS2 is not needed by any external. If it is installed anyway, its MinGW-built
+# headers/libs (e.g. a pacman-installed boost/zlib) are ABI-incompatible with the
+# MSVC toolchain used here. If its bin directories are on PATH, CMake's
 # find_package/find_library/find_path would otherwise also search its install tree
 # (any "bin" dir on PATH makes CMake search its parent as a prefix too), which can
 # silently resolve to the MSYS2 copy instead of the ones built under boost-host.
-# Excluding its root here keeps it fully usable on PATH for the other external while
-# hiding it from every find_* call in this project.
+# Excluding its root here hides it from every find_* call in this project.
 set(EXTERNAL_MSYS2_ROOT "C:/msys64" CACHE PATH
     "Root of the MSYS2 installation to exclude from CMake's find_* search")
 if(EXISTS "${EXTERNAL_MSYS2_ROOT}")
@@ -76,8 +77,9 @@ endif()
 
 include(external_config)
 include(external_prefix)
-include(external_repos)
+# versions first: some repository URLs contain the version (e.g. GLEW)
 include(external_versions)
+include(external_repos)
 include(external_modules)
 include(external_components)
 #include("${CMAKE_CURRENT_LIST_DIR}/cmake/external_macros.cmake") # check actual filename
@@ -102,6 +104,7 @@ set(CMAKE_PREFIX_PATH
     ${EXTERNAL_INSTALL_PREFIX}/flann-host
     ${EXTERNAL_INSTALL_PREFIX}/eigen-host
     ${EXTERNAL_INSTALL_PREFIX}/glew-host
+    ${EXTERNAL_INSTALL_PREFIX}/glib-host
     ${EXTERNAL_INSTALL_PREFIX}/qhull-host
     ${EXTERNAL_INSTALL_PREFIX}/libusb-host
     ${CMAKE_PREFIX_PATH}
@@ -111,14 +114,9 @@ message(STATUS "External Dependecies Found:")
 message(STATUS "--------------------------- \n")
 
 #builds on windows no problem // check linux
-# QtWebEngine is required by the help viewer (and the plotlyPlot designer plugin).
-# Require it here as well, so that a Qt without it is rebuilt instead of accepted.
-if(BUILD_WITH_HELPVIEWER)
-    list(APPEND EXTERNAL_QT_FIND_COMPONENTS WebEngineWidgets)
-elseif(NOT DEFINED PLUGIN_plotlyPlot OR PLUGIN_plotlyPlot)
-    message(WARNING "BUILD_WITH_HELPVIEWER is OFF, so Qt is built without QtWebEngine. "
-        "The designer plugin plotlyPlot requires QtWebEngine: disable it with -DPLUGIN_plotlyPlot=OFF.")
-endif()
+# QtWebEngine (help viewer, plotlyPlot designer plugin) is always built. Require it
+# here as well, so that a Qt without it is rebuilt instead of accepted.
+list(APPEND EXTERNAL_QT_FIND_COMPONENTS WebEngineWidgets)
 find_package(Qt6 ${EXTERNAL_VERSION_QT} COMPONENTS ${EXTERNAL_QT_FIND_COMPONENTS} QUIET)
 # Qt is processed first: if Qt is built, all other external projects are only built
 # after Qt including QtWebEngine is completely built and installed (see the end of this
@@ -160,33 +158,64 @@ compile_genicam()
 message(STATUS "CMAKE_SYSTEM_INCLUDE_PATH: ${CMAKE_SYSTEM_INCLUDE_PATH}")
 message(STATUS "CMAKE_INCLUDE_PATH: ${CMAKE_INCLUDE_PATH}")
 
-#builds on windows // check linux
-find_package(FFMPEG ${EXTERNAL_VERSION_FFMPEG} COMPONENTS ${EXTERNAL_FFMPEG_FIND_COMPONENTS} QUIET)
-if(NOT FFMPEG_FOUND)
-    message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: no")
-    set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
-    set(EXTERNAL_REBUILD_OPENCV ON)
-    set(EXTERNAL_DEPENDENCY_OPENCV ${EXTERNAL_DEPENDENCY_OPENCV} ffmpeg-host)
-    fetch_ffmpeg()
-    compile_ffmpeg()
-else(NOT FFMPEG_FOUND)
-    message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: yes")
-endif(NOT FFMPEG_FOUND)
+# FFmpeg: video backend of OpenCV on Linux/macOS; not used on Windows.
+if(WIN32)
+    message(STATUS "FFmpeg: not used on Windows")
+else()
+    find_package(FFMPEG ${EXTERNAL_VERSION_FFMPEG} COMPONENTS ${EXTERNAL_FFMPEG_FIND_COMPONENTS} QUIET)
+    if(NOT FFMPEG_FOUND)
+        message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: no")
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        set(EXTERNAL_REBUILD_OPENCV ON)
+        set(EXTERNAL_DEPENDENCY_OPENCV ${EXTERNAL_DEPENDENCY_OPENCV} ffmpeg-host)
+        fetch_ffmpeg()
+        compile_ffmpeg()
+    else()
+        message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: yes")
+    endif()
+endif()
 
 
-# vcpkg only provides the MSVC-ABI dependencies of the GStreamer build on Windows.
-# On Linux/macOS these come from the system package manager (see README.md).
-if(WIN32 AND EXTERNAL_WITH_GSTREAMER)
+# GLib: only needed by GStreamer (Linux/macOS); not used on Windows. The system
+# GLib is used if present (pkg-config glib-2.0), otherwise glib-host is built.
+set(GLIB_FOUND FALSE)
+if(NOT WIN32 AND EXTERNAL_WITH_GSTREAMER)
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(GLIB QUIET glib-2.0>=2.62 gobject-2.0 gio-2.0)
+    endif()
+endif()
+
+# vcpkg only provides MSVC-ABI dependencies on Windows: lz4 for the FLANN build.
+# On Linux/macOS it comes from the system package manager (see README.md).
+find_package(FLANN ${EXTERNAL_VERSION_FLANN} QUIET)
+if(WIN32 AND NOT FLANN_FOUND)
     fetch_vcpkg()
     compile_vcpkg()
+endif()
+
+set(EXTERNAL_REBUILD_GSTREAMER OFF)
+if(WIN32 OR NOT EXTERNAL_WITH_GSTREAMER)
+    # not needed
+elseif(NOT GLIB_FOUND)
+    message(STATUS "GLib v${EXTERNAL_VERSION_GLIB}: no")
+    set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+    # GStreamer must be (re)built against this GLib
+    set(EXTERNAL_REBUILD_GSTREAMER ON)
+    fetch_glib()
+    compile_glib()
+else()
+    message(STATUS "GLib: yes (system)")
 endif()
 
 if(EXTERNAL_WITH_GSTREAMER)
     find_package(GStreamer ${EXTERNAL_VERSION_GSTREAMER} QUIET)
 endif()
-if(NOT EXTERNAL_WITH_GSTREAMER)
+if(WIN32)
+    message(STATUS "GStreamer: not used on Windows")
+elseif(NOT EXTERNAL_WITH_GSTREAMER)
     message(STATUS "GStreamer: disabled (EXTERNAL_WITH_GSTREAMER=OFF)")
-elseif(NOT GSTREAMER_FOUND)
+elseif(NOT GSTREAMER_FOUND OR EXTERNAL_REBUILD_GSTREAMER)
 
     message(STATUS "GStreamer v${EXTERNAL_VERSION_GSTREAMER}: no")
     set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
@@ -196,6 +225,31 @@ elseif(NOT GSTREAMER_FOUND)
     compile_gstreamer()
 else()
     message(STATUS "GStreamer v${EXTERNAL_VERSION_GSTREAMER}: yes")
+endif()
+
+# GLEW (OpenGL extension loader): built as glew-host if not found.
+# Windows: only an installed glew-host is accepted (never e.g. an MSYS2/MinGW GLEW
+# found via PATH); Linux/macOS: the system GLEW is used if present.
+if(EXTERNAL_WITH_GLEW)
+    if(WIN32)
+        set(GLEW_FOUND FALSE)
+        if(EXISTS "${EXTERNAL_INSTALL_PREFIX}/glew-host/include/GL/glew.h"
+           AND EXISTS "${EXTERNAL_INSTALL_PREFIX}/glew-host/lib/glew32.lib")
+            set(GLEW_FOUND TRUE)
+        endif()
+    else()
+        find_package(GLEW QUIET)
+    endif()
+    if(NOT GLEW_FOUND)
+        message(STATUS "GLEW v${EXTERNAL_VERSION_GLEW}: no")
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        fetch_glew()
+        compile_glew()
+    else()
+        message(STATUS "GLEW v${EXTERNAL_VERSION_GLEW}: yes")
+    endif()
+else()
+    message(STATUS "GLEW: disabled (EXTERNAL_WITH_GLEW=OFF)")
 endif()
 
 #does not build, problem with ffmpeg // check linux
@@ -266,6 +320,10 @@ if(NOT VTK_FOUND OR EXTERNAL_REBUILD_VTK)
     compile_qhull()
     fetch_vtk()
     compile_vtk()
+    # OpenCV (viz module) uses VTK via VTK_DIR, but is set up before VTK above.
+    if(TARGET opencv-host)
+        add_dependencies(opencv-host vtk-host)
+    endif()
 else()
     message(STATUS "VTK v${EXTERNAL_VERSION_VTK}: yes")
 endif()
@@ -287,7 +345,7 @@ endif()
 if(EXTERNAL_DEPENDENCY_AFTER_QT)
     foreach(_ep IN ITEMS python-host libusb-host genicam-host ffmpeg-host vcpkg-host
             gstreamer-host opencv-host eigen-host boost-host flann-host qhull-host
-            glew-host pcap-host)
+            glew-host glib-host pcap-host)
         if(TARGET ${_ep})
             add_dependencies(${_ep} ${EXTERNAL_DEPENDENCY_AFTER_QT})
         endif()

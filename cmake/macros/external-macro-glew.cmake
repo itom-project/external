@@ -1,4 +1,4 @@
-# - itom software - 
+# - itom software -
 # URL: http://www.uni-stuttgart.de/ito
 # Copyright (C) 2023, Institut fuer Technische Optik (ITO),
 # Universitaet Stuttgart, Germany
@@ -29,13 +29,17 @@ macro(fetch_glew)
         DOWNLOAD_EXTRACT_TIMESTAMP ON
         CONFIGURE_COMMAND ""
         BUILD_COMMAND ""
-        INSTALL_COMMAND cmake -E echo "Skipping install step."#${CMAKE_COMMAND}
+        INSTALL_COMMAND ""
     )
 endmacro()
 
 
 #
 # GLEW compile
+#
+# GLEW's CMake project lives in build/cmake of the release archive. It builds the
+# shared library (Windows: bin/glew32.dll + lib/glew32.lib, as expected by itom's
+# FindGLEW.cmake) and the static library glew32s.
 #
 macro(compile_glew)
   set(proj glew-host)
@@ -48,19 +52,14 @@ macro(compile_glew)
     USES_TERMINAL_BUILD 1
     USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/glew
+    SOURCE_SUBDIR build/cmake
     DOWNLOAD_COMMAND ""
-    INSTALL_COMMAND ""
     DEPENDS glew-fetch
-    CONFIGURE_COMMAND
-    SOURCE_SUBDIR ./build/cmake
     CMAKE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_ARGS}
       -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
-      -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
-      #-DBUILD_SHARED_LIBS:BOOL=OFF
-      -DBUILD_SHARED_LIBS:BOOL=ON
-      #-DBUILD_TESTING:BOOL=OFF
+      -DBUILD_UTILS:BOOL=OFF
     BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
-    INSTALL_COMMAND make install
   )
   add_to_env(${proj}/lib)
   force_build(${proj})

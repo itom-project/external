@@ -40,14 +40,6 @@ macro(compile_opencv)
   set(proj opencv-host)
   #set(CMAKE_MACOSX_RPATH 1)
 
-  if(WIN32)
-    set(OPENCV_GSTREAMER_PKGCONFIG_DIR "${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig")
-    set(OPENCV_PKG_CONFIG_SEP "$<SEMICOLON>")
-  else()
-    set(OPENCV_GSTREAMER_PKGCONFIG_DIR "${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig")
-    set(OPENCV_PKG_CONFIG_SEP ":")
-  endif()
-
   set(EXTERNAL_ARGS_OPENCV
     -DCMAKE_POLICY_VERSION_MINIMUM:STRING=3.5
     -DBUILD_DOCS:BOOL=OFF
@@ -61,8 +53,6 @@ macro(compile_opencv)
     -DBUILD_PERF_TESTS=OFF
     -DBUILD_opencv_apps=OFF
     -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
-    -DWITH_FFMPEG:BOOL=ON
-    -DWITH_GSTREAMER:BOOL=${EXTERNAL_WITH_GSTREAMER}
     -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/opencv-host
     -DfPIC:BOOL=ON
     # On Windows, OpenCV's own install step otherwise generates a "Windows pack" style
@@ -73,6 +63,34 @@ macro(compile_opencv)
     # Skipping it leaves only the working lib/OpenCVConfig.cmake in place.
     -DOPENCV_SKIP_CMAKE_ROOT_CONFIG:BOOL=ON
   )
+
+  # VTK (for the viz module): VTK is built by vtk-host or already installed there.
+  # Without VTK_DIR, OpenCV does not search the externals' install tree.
+  string(REGEX MATCH "^[0-9]+\\.[0-9]+" OPENCV_VTK_MAJOR_MINOR "${EXTERNAL_VERSION_VTK}")
+  list(APPEND EXTERNAL_ARGS_OPENCV
+    -DVTK_DIR:PATH=${EXTERNAL_INSTALL_PREFIX}/vtk-host/lib/cmake/vtk-${OPENCV_VTK_MAJOR_MINOR})
+
+  # Video I/O backends (videoio):
+  # - Windows: Media Foundation (MSMF) and DirectShow (DSHOW), both part of Windows.
+  #   No FFmpeg and no GStreamer: OPENCV_FFMPEG_SKIP_DOWNLOAD also prevents OpenCV
+  #   from downloading its prebuilt opencv_videoio_ffmpeg plugin.
+  # - Linux/macOS: FFmpeg (ffmpeg-host) and, optionally, GStreamer (gstreamer-host),
+  #   both found via pkg-config.
+  if(WIN32)
+    list(APPEND EXTERNAL_ARGS_OPENCV
+      -DWITH_MSMF:BOOL=ON
+      -DWITH_DSHOW:BOOL=ON
+      -DWITH_FFMPEG:BOOL=OFF
+      -DOPENCV_FFMPEG_SKIP_DOWNLOAD:BOOL=ON
+      -DWITH_GSTREAMER:BOOL=OFF)
+    set(OPENCV_ENV "")
+  else()
+    list(APPEND EXTERNAL_ARGS_OPENCV
+      -DWITH_FFMPEG:BOOL=ON
+      -DWITH_GSTREAMER:BOOL=${EXTERNAL_WITH_GSTREAMER})
+    set(OPENCV_ENV ${CMAKE_COMMAND} -E env
+      "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig:${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig")
+  endif()
 
   ExternalProject_Add(
     ${proj}
@@ -85,10 +103,9 @@ macro(compile_opencv)
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     DOWNLOAD_COMMAND ""
     DEPENDS ${EXTERNAL_DEPENDENCY_OPENCV}
-    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig${OPENCV_PKG_CONFIG_SEP}${OPENCV_GSTREAMER_PKGCONFIG_DIR}"
+    CONFIGURE_COMMAND ${OPENCV_ENV}
                       ${CMAKE_COMMAND} ${EXTERNAL_ARGS_OPENCV} ${EXTERNAL_SOURCE_PREFIX}/opencv
-    BUILD_COMMAND ${CMAKE_COMMAND} -E echo OpenCV BUILD Step: COMMAND
-                  ${CMAKE_COMMAND} -E env "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig${OPENCV_PKG_CONFIG_SEP}${OPENCV_GSTREAMER_PKGCONFIG_DIR}"
+    BUILD_COMMAND ${OPENCV_ENV}
                   ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE} --parallel ${EXTERNAL_PARALLEL_JOBS}
     INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE}
   )

@@ -37,46 +37,27 @@ endmacro()
 # FLANN compile
 #
 
-#winget install pkg-config
-
-#[[
-build flann using msys
-
-pacman -Syu  # update system (do this twice as prompted)
-pacman -S git base-devel \
-  mingw-w64-x86_64-toolchain \
-  mingw-w64-x86_64-cmake \
-  mingw-w64-x86_64-pkg-config \
-  mingw-w64-x86_64-lz4
-
-git clone https://github.com/flann-lib/flann.git
-cd flann
-mkdir build
-cd build
-
-cmake .. -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/your/custom/path
-
-make -j$(nproc)
-
-make install
-
-]]
-
-
-
 macro(compile_flann)
   set(proj flann-host)
 
+  # FLANN requires lz4 (pkg_check_modules(LZ4 REQUIRED liblz4)).
+  # Windows: FLANN is built with MSVC like the other externals (same generator
+  # as this project). lz4 is taken from vcpkg (MSVC ABI, see vcpkg.json): its
+  # pkgconf is used as pkg-config and vcpkg's install tree is searched for
+  # liblz4.pc via CMAKE_PREFIX_PATH.
+  # Linux/macOS: lz4 comes from the system package manager.
+  set(FLANN_DEPENDS flann-fetch)
+  set(FLANN_PLATFORM_ARGS "")
   if( WIN32 )
-    set( FLANN_MSYS2_SHELL "C:/msys64/msys2_shell.cmd")  # Or bash.exe from Git
-    set( FLANN_MSYS2_Configure ${EXTERNAL_SOURCE_PREFIX}/flann -G "Unix Makefiles" -DCMAKE_INSTALL_PREFIX=${EXTERNAL_INSTALL_PREFIX}/${proj} 
-        -DBUILD_SHARED_LIBS:BOOL=ON
-        -DBUILD_EXAMPLES:BOOL=OFF
-        -DBUILD_PYTHON_BINDINGS:BOOL=OFF
-        -DBUILD_MATLAB_BINDINGS:BOOL=OFF)
-    set( FLANN_MSYS2_Make make -j${EXTERNAL_PARALLEL_JOBS} install)
+    list(APPEND FLANN_DEPENDS vcpkg-host)
+    list(APPEND FLANN_PLATFORM_ARGS
+      -DPKG_CONFIG_EXECUTABLE:FILEPATH=${VCPKG_PKGCONF_EXECUTABLE}
+      -DCMAKE_PREFIX_PATH:PATH=${VCPKG_INSTALLED_DIR}
+      -DPKG_CONFIG_USE_CMAKE_PREFIX_PATH:BOOL=ON
+    )
+  endif()
 
-    ExternalProject_Add(
+  ExternalProject_Add(
     ${proj}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
@@ -85,38 +66,37 @@ macro(compile_flann)
     USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
     DOWNLOAD_COMMAND ""
-    DEPENDS flann-fetch
-    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E echo "Skipping configure step."
-    BUILD_COMMAND  ${FLANN_MSYS2_SHELL} -defterm -no-start -mingw64 -c "cd '${EXTERNAL_BUILD_PREFIX}/${proj}' && cmake '${EXTERNAL_SOURCE_PREFIX}/flann' -G 'Unix Makefiles' -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX='${EXTERNAL_INSTALL_PREFIX}/${proj}' -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS:BOOL=ON -DBUILD_EXAMPLES:BOOL=OFF -DBUILD_PYTHON_BINDINGS:BOOL=OFF -DBUILD_MATLAB_BINDINGS:BOOL=OFF && make -j${EXTERNAL_PARALLEL_JOBS} install"
-    INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
-    )
-    # Note: the lz4 headers FLANN's headers need are provided by compile_pcl().
-  else( WIN32 )
+    BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
+    DEPENDS ${FLANN_DEPENDS}
+    CMAKE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_ARGS}
+      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      -DBUILD_C_BINDINGS:BOOL=OFF
+      -DBUILD_TESTS:BOOL=OFF
+      -DBUILD_DOC:BOOL=OFF
+      -DBUILD_SHARED_LIBS:BOOL=ON
+      -DBUILD_EXAMPLES:BOOL=OFF
+      -DBUILD_PYTHON_BINDINGS:BOOL=OFF
+      -DBUILD_MATLAB_BINDINGS:BOOL=OFF
+      ${FLANN_PLATFORM_ARGS}
+  )
 
-    ExternalProject_Add(
-      ${proj}
-      # Ninja: run the steps in the console pool, i.e. one external project at a
-      # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
-      USES_TERMINAL_CONFIGURE 1
-      USES_TERMINAL_BUILD 1
-      USES_TERMINAL_INSTALL 1
-      SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
-      DOWNLOAD_COMMAND ""
-      BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
-      DEPENDS flann-fetch
-      CMAKE_ARGS
-        ${EXTERNAL_CMAKE_COMMON_ARGS}
-        -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
-        -DBUILD_C_BINDINGS:BOOL=OFF
-        -DBUILD_TESTS:BOOL=OFF
-        -DBUILD_DOC:BOOL=OFF
-        -DBUILD_SHARED_LIBS:BOOL=ON
-        -DBUILD_EXAMPLES:BOOL=OFF
-        -DBUILD_PYTHON_BINDINGS:BOOL=OFF
-        -DBUILD_MATLAB_BINDINGS:BOOL=OFF
+  if( WIN32 )
+    # flann/util/serialization.h unconditionally includes <lz4.h>, but FLANN's
+    # install does not ship the lz4 headers, and flann_cpp.dll needs lz4.dll at
+    # runtime. Copy both from vcpkg into FLANN's install tree, so that it is
+    # self-contained for its consumers (PCL, itom).
+    ExternalProject_Add_Step(${proj} copy-lz4
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${VCPKG_INSTALLED_DIR}/include/lz4.h
+        ${VCPKG_INSTALLED_DIR}/include/lz4hc.h
+        ${EXTERNAL_INSTALL_PREFIX}/${proj}/include
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${VCPKG_INSTALLED_DIR}/bin/lz4.dll
+        ${EXTERNAL_INSTALL_PREFIX}/${proj}/bin
+      DEPENDEES install
     )
-
-  endif( WIN32 )
+  endif()
 
   add_to_env(${proj}/lib)
   force_build(${proj})

@@ -35,9 +35,9 @@ endmacro()
 #
 # Strip any PATH/INCLUDE/LIB entry rooted under exclude_root from the named
 # environment variable and return the filtered value in out_var. Used to keep
-# MSYS2 (needed for other externals) from leaking its MinGW headers/libs/tools
-# into boost's own bootstrap.bat/b2 subprocess, without touching the real
-# environment that other externals still rely on.
+# an installed MSYS2 (not needed by any external, but often on PATH) from leaking
+# its MinGW headers/libs/tools into boost's own bootstrap.bat/b2 subprocess,
+# without touching the real environment.
 #
 function(_strip_root_from_env_var envvar_name exclude_root out_var)
   set(_raw "$ENV{${envvar_name}}")
