@@ -90,6 +90,32 @@ macro(compile_pcl)
       -DWITH_QT:STRING=QT6
       #-C ${try_run_results_file}
   )
+  # Windows (FLANN built with MSYS2/MinGW): flann/util/serialization.h
+  # unconditionally includes <lz4.h>, but FLANN's install does not ship the lz4
+  # headers, and the MSYS2 ones are not on PCL's MSVC include path. Copy
+  # lz4.h / lz4hc.h from the MSYS2 mingw64 prefix into FLANN's include directory
+  # before PCL is configured. This is done here (and not in compile_flann()),
+  # because compile_flann() is skipped when FLANN is already installed. Only the
+  # declarations are needed: PCL never instantiates FLANN's lz4 based
+  # serialization, so nothing links against the MinGW lz4 library.
+  if(WIN32)
+    set(PCL_LZ4_INCLUDE_DIR "C:/msys64/mingw64/include" CACHE PATH
+      "Directory with lz4.h / lz4hc.h, copied into FLANN's include directory for PCL (Windows)")
+    if(EXISTS "${PCL_LZ4_INCLUDE_DIR}/lz4.h")
+      ExternalProject_Add_Step(${proj} copy-flann-lz4-headers
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          ${PCL_LZ4_INCLUDE_DIR}/lz4.h
+          ${PCL_LZ4_INCLUDE_DIR}/lz4hc.h
+          ${EXTERNAL_INSTALL_PREFIX}/flann-host/include
+        DEPENDEES patch
+        DEPENDERS configure
+      )
+    else()
+      message(WARNING "PCL: lz4.h not found in PCL_LZ4_INCLUDE_DIR (${PCL_LZ4_INCLUDE_DIR}); "
+        "PCL will fail to compile against FLANN's headers.")
+    endif()
+  endif()
+
   add_to_env(${proj}/lib)
   force_build(${proj})
 endmacro()

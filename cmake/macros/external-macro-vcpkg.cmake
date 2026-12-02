@@ -50,6 +50,10 @@ macro(compile_vcpkg)
   set(VCPKG_PKGCONFIG_DIR ${VCPKG_INSTALLED_DIR}/lib/pkgconfig CACHE PATH "vcpkg pkgconfig directory" FORCE)
   set(VCPKG_PKGCONF_EXECUTABLE ${VCPKG_INSTALLED_DIR}/tools/pkgconf/pkgconf.exe CACHE FILEPATH "vcpkg-provided pkgconf executable" FORCE)
 
+  # vcpkg builds its ports with the cmake / ninja found on PATH: run it inside
+  # the Visual Studio developer environment (see external_vsdevenv_wrapper()).
+  external_vsdevenv_wrapper(VCPKG_RUN)
+
   ExternalProject_Add(
     ${proj}
     # Ninja: run the steps in the console pool, i.e. one external project at a
@@ -61,11 +65,11 @@ macro(compile_vcpkg)
     DOWNLOAD_COMMAND ""
     DEPENDS vcpkg-fetch
     CONFIGURE_COMMAND
-      ${EXTERNAL_SOURCE_PREFIX}/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+      ${VCPKG_RUN} ${EXTERNAL_SOURCE_PREFIX}/vcpkg/bootstrap-vcpkg.bat -disableMetrics
     # VCPKG_MAX_CONCURRENCY: number of parallel jobs of the port builds
     BUILD_COMMAND
       ${CMAKE_COMMAND} -E env VCPKG_MAX_CONCURRENCY=${EXTERNAL_PARALLEL_JOBS}
-      ${EXTERNAL_SOURCE_PREFIX}/vcpkg/vcpkg.exe install
+      ${VCPKG_RUN} ${EXTERNAL_SOURCE_PREFIX}/vcpkg/vcpkg.exe install
         --triplet ${VCPKG_TRIPLET}
         --x-manifest-root=${CMAKE_CURRENT_SOURCE_DIR}/external
         --x-install-root=${EXTERNAL_INSTALL_PREFIX}/${proj}/vcpkg_installed

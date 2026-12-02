@@ -52,7 +52,19 @@ macro(compile_python)
     set( Python_Install_Command ${EXTERNAL_MAKE_EXECUTABLE} install )
   else()
     if( WIN32 )
-      set( Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/PCbuild/build.bat)
+      # Run build.bat inside the Visual Studio developer environment (see
+      # external_vsdevenv_wrapper()). CPython's PCbuild/python.props only maps
+      # Visual Studio versions it knows to a platform toolset and otherwise
+      # falls back to v140 (VS 2015) - e.g. CPython 3.13 with VS 2026. Therefore
+      # pass the toolset of the compiler used for this build explicitly, as
+      # environment variable (MSBuild reads environment variables as properties;
+      # "/p:PlatformToolset=..." would be split at "=" by the batch files).
+      external_vsdevenv_wrapper(PYTHON_RUN)
+      set( Python_Configure_Command ${CMAKE_COMMAND} -E env)
+      if( MSVC_TOOLSET_VERSION )
+        list( APPEND Python_Configure_Command PlatformToolset=v${MSVC_TOOLSET_VERSION} )
+      endif()
+      list( APPEND Python_Configure_Command ${PYTHON_RUN} ${EXTERNAL_SOURCE_PREFIX}/python/PCbuild/build.bat)
       set( Python_Build_Command ${CMAKE_COMMAND} -E echo "Skipping build step." )
       set( Python_Install_Command ${CMAKE_COMMAND} -E echo "Skipping install step." )
     endif()

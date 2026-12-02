@@ -61,12 +61,53 @@ macro(compile_qt)
   # cmake/Functions.cmake, add_ninja_command); without it, Chromium is built with
   # as many jobs as cores, regardless of EXTERNAL_PARALLEL_JOBS (about 1 GB RAM per
   # job). NINJAJOBS was only used by the qmake based Qt 5 build.
+  #
+  # Windows: as described in Qt's build documentation, all Qt steps (configure,
+  # build, install) run inside the Visual Studio x64 developer environment
+  # (vcvars64.bat), see external_vsdevenv_wrapper() in external_macros.cmake.
+  # Additionally, CMake would find MinGW libraries (zlib, OpenSSL, PCRE2, ...)
+  # via the PATH-derived prefixes - unusable with MSVC - so all MSYS2 prefixes
+  # on PATH are ignored.
+  set(QT_CMAKE ${CMAKE_COMMAND})
+  set(QT_EXTRA_CMAKE_ARGS "")
+  external_vsdevenv_wrapper(QT_RUN)
+  if(WIN32)
+    set(QT_CMAKE cmake)
+    set(_qt_ignore_prefixes "")
+    set(_qt_env_path "$ENV{PATH}")
+    foreach(_qt_p IN LISTS _qt_env_path)
+      file(TO_CMAKE_PATH "${_qt_p}" _qt_p)
+      string(TOLOWER "${_qt_p}" _qt_p_lower)
+      if(_qt_p_lower MATCHES "/msys[0-9]*/(mingw32|mingw64|ucrt64|clang64|clangarm64|usr)/bin/?$")
+        get_filename_component(_qt_prefix "${_qt_p}" DIRECTORY)
+        list(APPEND _qt_ignore_prefixes "${_qt_prefix}")
+      endif()
+    endforeach()
+    list(REMOVE_DUPLICATES _qt_ignore_prefixes)
+    if(_qt_ignore_prefixes)
+      # "|" is turned back into ";" by LIST_SEPARATOR below
+      list(JOIN _qt_ignore_prefixes "|" _qt_ignore_prefixes)
+      set(QT_EXTRA_CMAKE_ARGS "-DCMAKE_IGNORE_PREFIX_PATH=${_qt_ignore_prefixes}")
+      message(STATUS "Qt: ignoring MSYS2 prefixes ${_qt_ignore_prefixes}")
+    endif()
+  endif()
   set(QT_WEBENGINE_JOBS_ENV ${CMAKE_COMMAND} -E env NINJAFLAGS=-j${EXTERNAL_PARALLEL_JOBS})
   if(EXTERNAL_QT_SEPARATE_WEBENGINE)
     # QtWebEngine is not part of this build (built as qtwebengine-host below)
     set(QT_CONFIGURE_JOBS_ENV "")
   else()
     set(QT_CONFIGURE_JOBS_ENV ${QT_WEBENGINE_JOBS_ENV})
+  endif()
+  if(WIN32)
+    set(QT_CONFIGURE_SCRIPT ${EXTERNAL_SOURCE_PREFIX}/qt/configure.bat)
+  else()
+    set(QT_CONFIGURE_SCRIPT ${EXTERNAL_SOURCE_PREFIX}/qt/configure)
+  endif()
+  # Arguments after "--" are passed by configure directly to CMake
+  if(QT_EXTRA_CMAKE_ARGS)
+    set(QT_CONFIGURE_CMAKE_ARGS -- ${QT_EXTRA_CMAKE_ARGS})
+  else()
+    set(QT_CONFIGURE_CMAKE_ARGS "")
   endif()
   # Qt6 configure expects a comma separated list without blanks
   list(JOIN EXTERNAL_QT_MODULES "," EXTERNAL_QT_MODULES_JOINED)
@@ -80,17 +121,19 @@ macro(compile_qt)
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qt
     DOWNLOAD_COMMAND ""
     DEPENDS qt-fetch
-    CONFIGURE_COMMAND ${QT_CONFIGURE_JOBS_ENV} ${EXTERNAL_SOURCE_PREFIX}/qt/configure
-      #-xcb 
+    LIST_SEPARATOR |
+    CONFIGURE_COMMAND ${QT_CONFIGURE_JOBS_ENV} ${QT_RUN} ${QT_CONFIGURE_SCRIPT}
+      #-xcb
       #-xcb-xlib
       #-bundled-xcb-input
       -submodules ${EXTERNAL_QT_MODULES_JOINED}
       -prefix ${EXTERNAL_INSTALL_PREFIX}/qt-host
       -release
       -shared
+      ${QT_CONFIGURE_CMAKE_ARGS}
     BUILD_COMMAND ${CMAKE_COMMAND} -E env NINJAJOBS=-j${EXTERNAL_PARALLEL_JOBS}
-      ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/qt-host --parallel ${EXTERNAL_PARALLEL_JOBS}
-    INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/qt-host
+      ${QT_RUN} ${QT_CMAKE} --build ${EXTERNAL_BUILD_PREFIX}/qt-host --parallel ${EXTERNAL_PARALLEL_JOBS}
+    INSTALL_COMMAND ${QT_RUN} ${QT_CMAKE} --install ${EXTERNAL_BUILD_PREFIX}/qt-host
   )
 
   add_to_env(${proj}/lib)
@@ -143,15 +186,16 @@ macro(compile_qt)
       BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
       DOWNLOAD_COMMAND ""
       DEPENDS qtwebengine-fetch ${proj}
+      LIST_SEPARATOR |
       # QT_GENERATE_SBOM=OFF: no SBOM (software bill of materials) files; they are not
       # needed and would require the Python package spdx-tools (warning otherwise).
       CONFIGURE_COMMAND ${QT_WEBENGINE_JOBS_ENV}
-        ${QT_CONFIGURE_MODULE} ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
-        -- -DQT_GENERATE_SBOM=OFF
+        ${QT_RUN} ${QT_CONFIGURE_MODULE} ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
+        -- -DQT_GENERATE_SBOM=OFF ${QT_EXTRA_CMAKE_ARGS}
       BUILD_COMMAND ${QT_WEBENGINE_JOBS_ENV}
-        ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
+        ${QT_RUN} ${QT_CMAKE} --build ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
         --parallel ${EXTERNAL_PARALLEL_JOBS}
-      INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
+      INSTALL_COMMAND ${QT_RUN} ${QT_CMAKE} --install ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
     )
   endif()
 

@@ -90,6 +90,7 @@ macro(compile_flann)
     BUILD_COMMAND  ${FLANN_MSYS2_SHELL} -defterm -no-start -mingw64 -c "cd '${EXTERNAL_BUILD_PREFIX}/${proj}' && cmake '${EXTERNAL_SOURCE_PREFIX}/flann' -G 'Unix Makefiles' -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX='${EXTERNAL_INSTALL_PREFIX}/${proj}' -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS:BOOL=ON -DBUILD_EXAMPLES:BOOL=OFF -DBUILD_PYTHON_BINDINGS:BOOL=OFF -DBUILD_MATLAB_BINDINGS:BOOL=OFF && make -j${EXTERNAL_PARALLEL_JOBS} install"
     INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
     )
+    # Note: the lz4 headers FLANN's headers need are provided by compile_pcl().
   else( WIN32 )
 
     ExternalProject_Add(
