@@ -71,7 +71,7 @@ macro(compile_vcpkg)
       ${CMAKE_COMMAND} -E env VCPKG_MAX_CONCURRENCY=${EXTERNAL_PARALLEL_JOBS}
       ${VCPKG_RUN} ${EXTERNAL_SOURCE_PREFIX}/vcpkg/vcpkg.exe install
         --triplet ${VCPKG_TRIPLET}
-        --x-manifest-root=${CMAKE_CURRENT_SOURCE_DIR}/external
+        --x-manifest-root=${EXTERNAL_ROOT_DIR}
         --x-install-root=${EXTERNAL_INSTALL_PREFIX}/${proj}/vcpkg_installed
         --x-buildtrees-root=${EXTERNAL_BUILD_PREFIX}/${proj}/buildtrees
         --downloads-root=${EXTERNAL_BUILD_PREFIX}/${proj}/downloads
