@@ -23,6 +23,8 @@ macro(fetch_boost)
   ExternalProject_Add(
     boost-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/boost
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/boost
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/boost
     GIT_REPOSITORY ${EXTERNAL_REPO_BOOST}
     GIT_TAG boost-${EXTERNAL_VERSION_BOOST}
     GIT_SHALLOW TRUE
@@ -138,7 +140,7 @@ macro(compile_boost)
     message(STATUS "Boost: using toolset ${BOOST_B2_TOOLSET} (bootstrap ${BOOST_BOOTSTRAP_TOOLSET})")
 
     # Set up arguments for bootstrap.bat
-    set(BOOST_CONFIG_ARGS "${BOOST_BOOTSTRAP_TOOLSET}" "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host")
+    set(BOOST_CONFIG_ARGS "${BOOST_BOOTSTRAP_TOOLSET}" "--prefix=${EXTERNAL_INSTALL_DIR_BOOST}")
     if(EXTERNAL_BOOST_MODULES)
       string(REPLACE ";" "," BOOST_MODULES_STRING "${EXTERNAL_BOOST_MODULES}")
       list(APPEND BOOST_CONFIG_ARGS "--with-libraries=${BOOST_MODULES_STRING}")
@@ -146,7 +148,7 @@ macro(compile_boost)
 
     set(BOOST_B2_ARGS
       "install"
-      "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host"
+      "--prefix=${EXTERNAL_INSTALL_DIR_BOOST}"
       # "--user-config=${USER_JAM_PATH}" is intentionally not passed (as before)
       "toolset=${BOOST_B2_TOOLSET}"
       "architecture=x86"
@@ -192,14 +194,14 @@ macro(compile_boost)
 
     set(BOOST_CONFIG_ARGS
       "--with-toolset=${BOOST_TOOLSET}"
-      "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host")
+      "--prefix=${EXTERNAL_INSTALL_DIR_BOOST}")
     if(BOOST_BUILD_LIBRARIES)
       list(APPEND BOOST_CONFIG_ARGS "--with-libraries=${BOOST_BUILD_LIBRARIES}")
     endif()
 
     set(BOOST_B2_ARGS
       "install"
-      "--prefix=${EXTERNAL_INSTALL_PREFIX}/boost-host"
+      "--prefix=${EXTERNAL_INSTALL_DIR_BOOST}"
       "toolset=${BOOST_TOOLSET}"
       "address-model=64"
       "threading=multi"
@@ -211,6 +213,7 @@ macro(compile_boost)
 
 ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_BOOST}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -227,5 +230,6 @@ ExternalProject_Add(
     LOG_CONFIGURE 1
   )
   
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_BOOST}/lib)
 endmacro()

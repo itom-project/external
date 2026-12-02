@@ -24,6 +24,8 @@ macro(fetch_qhull)
   ExternalProject_Add(
     qhull-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qhull
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/qhull
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/qhull
     GIT_REPOSITORY ${EXTERNAL_REPO_QHULL}
     GIT_TAG v${EXTERNAL_VERSION_QHULL}
     GIT_SHALLOW TRUE
@@ -41,6 +43,7 @@ macro(compile_qhull)
   set(proj qhull-host)
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_QHULL}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -52,13 +55,14 @@ macro(compile_qhull)
     DEPENDS qhull-fetch
     CMAKE_ARGS
       ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_QHULL}
       #-DBUILD_SHARED_LIBS:BOOL=OFF
       -DBUILD_SHARED_LIBS:BOOL=ON
       -DBUILD_EXAMPLES:BOOL=OFF
       -DBUILD_PYTHON_BINDINGS:BOOL=OFF
       -DBUILD_MATLAB_BINDINGS:BOOL=OFF
   )
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_QHULL}/lib)
   force_build(${proj})
 endmacro()

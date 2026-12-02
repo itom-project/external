@@ -25,6 +25,8 @@ macro(fetch_libusb)
   ExternalProject_Add(
     libusb-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/libusb
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/libusb
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/libusb
     GIT_REPOSITORY ${EXTERNAL_REPO_LIBUSB}
     GIT_TAG ${EXTERNAL_TAG_LIBUSB}
     GIT_SHALLOW TRUE
@@ -44,6 +46,7 @@ macro(compile_libusb)
   
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_LIBUSB}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -59,10 +62,11 @@ macro(compile_libusb)
             ${EXTERNAL_CMAKE_COMMON_ARGS}
             -DBUILD_SHARED_LIBS:BOOL=ON
             -DLIBUSB_BUILD_SHARED_LIBS:BOOL=ON
-            -DCMAKE_INSTALL_PREFIX=${EXTERNAL_INSTALL_PREFIX}/libusb-host
+            -DCMAKE_INSTALL_PREFIX=${EXTERNAL_INSTALL_DIR_LIBUSB}
     TEST_COMMAND ""
   )
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_LIBUSB}/lib)
   force_build(${proj})
   
 endmacro()

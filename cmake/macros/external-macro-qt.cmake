@@ -34,6 +34,8 @@ macro(fetch_qt)
   ExternalProject_Add(
     qt-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qt
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/qt
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/qt
     GIT_REPOSITORY ${EXTERNAL_REPO_QT}
     GIT_TAG v${EXTERNAL_VERSION_QT}
     GIT_SUBMODULES ""
@@ -131,6 +133,7 @@ macro(compile_qt)
   list(JOIN EXTERNAL_QT_MODULES "," EXTERNAL_QT_MODULES_JOINED)
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_QT}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -145,7 +148,7 @@ macro(compile_qt)
       #-xcb-xlib
       #-bundled-xcb-input
       -submodules ${EXTERNAL_QT_MODULES_JOINED}
-      -prefix ${EXTERNAL_INSTALL_PREFIX}/qt-host
+      -prefix ${EXTERNAL_INSTALL_DIR_QT}
       -release
       -shared
       ${QT_CONFIGURE_CMAKE_ARGS}
@@ -154,7 +157,8 @@ macro(compile_qt)
     INSTALL_COMMAND ${QT_RUN} ${QT_CMAKE} --install ${EXTERNAL_BUILD_PREFIX}/qt-host
   )
 
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_QT}/lib)
 
   # Target that marks "Qt is completely built and installed" (including
   # QtWebEngine). Other externals may depend on it, see external_setup.cmake.
@@ -176,6 +180,8 @@ macro(compile_qt)
     ExternalProject_Add(
       qtwebengine-fetch
       SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
+      BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
+      INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
       GIT_REPOSITORY ${EXTERNAL_REPO_QTWEBENGINE}
       GIT_TAG v${EXTERNAL_VERSION_QTWEBENGINE}
       GIT_SUBMODULES ""
@@ -192,12 +198,13 @@ macro(compile_qt)
       INSTALL_COMMAND ""
     )
     if(WIN32)
-      set(QT_CONFIGURE_MODULE ${EXTERNAL_INSTALL_PREFIX}/qt-host/bin/qt-configure-module.bat)
+      set(QT_CONFIGURE_MODULE ${EXTERNAL_INSTALL_DIR_QT}/bin/qt-configure-module.bat)
     else()
-      set(QT_CONFIGURE_MODULE ${EXTERNAL_INSTALL_PREFIX}/qt-host/bin/qt-configure-module)
+      set(QT_CONFIGURE_MODULE ${EXTERNAL_INSTALL_DIR_QT}/bin/qt-configure-module)
     endif()
     ExternalProject_Add(
       qtwebengine-host
+      INSTALL_DIR ${EXTERNAL_INSTALL_DIR_QT}
       # Ninja: run the steps in the console pool, i.e. one external project at a
       # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
       USES_TERMINAL_CONFIGURE 1
@@ -218,6 +225,7 @@ macro(compile_qt)
         --parallel ${EXTERNAL_PARALLEL_JOBS}
       INSTALL_COMMAND ${QT_RUN} ${QT_CMAKE} --install ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
     )
+    external_add_cleanup_step(qtwebengine-host)
   endif()
 
 endmacro()

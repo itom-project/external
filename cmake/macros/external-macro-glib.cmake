@@ -28,6 +28,8 @@ macro(fetch_glib)
   ExternalProject_Add(
     glib-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/glib
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/glib
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/glib
     GIT_REPOSITORY ${EXTERNAL_REPO_GLIB}
     GIT_TAG ${EXTERNAL_VERSION_GLIB}
     GIT_SHALLOW TRUE
@@ -56,7 +58,7 @@ macro(compile_glib)
 
   set(GLIB_ARGS
     --buildtype=release
-    --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj}
+    --prefix=${EXTERNAL_INSTALL_DIR_GLIB}
     --libdir=lib
     -Dtests=false
     -Dintrospection=disabled
@@ -71,6 +73,7 @@ macro(compile_glib)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_GLIB}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -88,6 +91,7 @@ macro(compile_glib)
       ${GLIB_ENV} ${Meson_EXECUTABLE} install -C ${EXTERNAL_BUILD_PREFIX}/${proj}
   )
 
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_GLIB}/lib)
   force_build(${proj})
 endmacro()

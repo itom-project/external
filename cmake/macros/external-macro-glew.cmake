@@ -24,6 +24,8 @@ macro(fetch_glew)
     ExternalProject_Add(
         glew-fetch
         SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/glew
+        BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/glew
+        INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/glew
         URL ${EXTERNAL_REPO_GLEW}
         URL_MD5 ""
         DOWNLOAD_EXTRACT_TIMESTAMP ON
@@ -46,6 +48,7 @@ macro(compile_glew)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_GLEW}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -57,10 +60,11 @@ macro(compile_glew)
     DEPENDS glew-fetch
     CMAKE_ARGS
       ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_GLEW}
       -DBUILD_UTILS:BOOL=OFF
     BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
   )
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_GLEW}/lib)
   force_build(${proj})
 endmacro()

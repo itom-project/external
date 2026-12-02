@@ -25,6 +25,8 @@ macro(fetch_python)
   ExternalProject_Add(
     python-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/python
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/python
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/python
     GIT_REPOSITORY ${EXTERNAL_REPO_PYTHON}
     GIT_TAG v${EXTERNAL_VERSION_PYTHON}
     GIT_SHALLOW TRUE
@@ -47,7 +49,7 @@ endmacro()
 #
 macro(compile_python)
   set(proj python-host)
-  set(PYTHON_INSTALL_DIR ${EXTERNAL_INSTALL_PREFIX}/${proj})
+  set(PYTHON_INSTALL_DIR ${EXTERNAL_INSTALL_DIR_PYTHON})
 
   if( WIN32 )
     # Run build.bat inside the Visual Studio developer environment (see
@@ -91,6 +93,7 @@ macro(compile_python)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_PYTHON}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -122,6 +125,7 @@ macro(compile_python)
     USES_TERMINAL 1
   )
 
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj} pip-packages)
+  add_to_env(${EXTERNAL_INSTALL_NAME_PYTHON}/lib)
   force_build(${proj})
 endmacro()

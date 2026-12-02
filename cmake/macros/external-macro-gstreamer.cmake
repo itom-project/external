@@ -27,6 +27,8 @@ macro(fetch_gstreamer)
   ExternalProject_Add(
     gstreamer-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/gstreamer
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/gstreamer
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/gstreamer
     GIT_REPOSITORY ${EXTERNAL_REPO_GSTREAMER}
     GIT_TAG ${EXTERNAL_VERSION_GSTREAMER}
     GIT_SHALLOW TRUE
@@ -131,17 +133,18 @@ macro(compile_gstreamer)
     list(APPEND GSTREAMER_DEPENDS glib-host)
     set(GSTREAMER_ENV
       ${CMAKE_COMMAND} -E env
-      --modify "PKG_CONFIG_PATH=path_list_prepend:${EXTERNAL_INSTALL_PREFIX}/glib-host/lib/pkgconfig"
-      --modify "PATH=path_list_prepend:${EXTERNAL_INSTALL_PREFIX}/glib-host/bin"
+      --modify "PKG_CONFIG_PATH=path_list_prepend:${EXTERNAL_INSTALL_DIR_GLIB}/lib/pkgconfig"
+      --modify "PATH=path_list_prepend:${EXTERNAL_INSTALL_DIR_GLIB}/bin"
       --
     )
   endif()
   list(APPEND GSTREAMER_ARGS
-    --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj}
+    --prefix=${EXTERNAL_INSTALL_DIR_GSTREAMER}
     --libdir=lib)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_GSTREAMER}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -158,12 +161,13 @@ macro(compile_gstreamer)
       ${GSTREAMER_ENV} ${Meson_EXECUTABLE} install -C ${EXTERNAL_BUILD_PREFIX}/${proj}
     )
 
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_GSTREAMER}/lib)
 
 endmacro()
 
-# ${GSTREAMER_ARGS} --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj} ${EXTERNAL_BUILD_PREFIX}/${proj} ${EXTERNAL_SOURCE_PREFIX}/gstreamer
-#env CC=@CMAKE_C_COMPILER@ ${Meson_EXECUTABLE} ${dpdk_args} --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj} ${EXTERNAL_BUILD_PREFIX}/${proj}  ${EXTERNAL_SOURCE_PREFIX}/gstreamer
+# ${GSTREAMER_ARGS} --prefix=${EXTERNAL_INSTALL_DIR_GSTREAMER} ${EXTERNAL_BUILD_PREFIX}/${proj} ${EXTERNAL_SOURCE_PREFIX}/gstreamer
+#env CC=@CMAKE_C_COMPILER@ ${Meson_EXECUTABLE} ${dpdk_args} --prefix=${EXTERNAL_INSTALL_DIR_GSTREAMER} ${EXTERNAL_BUILD_PREFIX}/${proj}  ${EXTERNAL_SOURCE_PREFIX}/gstreamer
 #    BUILD_COMMAND
 #      ${Ninja_EXECUTABLE} -C ${EXTERNAL_BUILD_PREFIX}/${proj}
 #    INSTALL_COMMAND

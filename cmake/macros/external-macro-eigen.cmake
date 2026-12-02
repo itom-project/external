@@ -23,6 +23,8 @@ macro(fetch_eigen)
   ExternalProject_Add(
     eigen-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/eigen
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/eigen
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/eigen
     GIT_REPOSITORY ${EXTERNAL_REPO_EIGEN}
     GIT_TAG ${EXTERNAL_VERSION_EIGEN}
     GIT_SHALLOW TRUE
@@ -41,6 +43,7 @@ macro(compile_eigen)
   set(proj eigen-host)
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_EIGEN}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -52,10 +55,11 @@ macro(compile_eigen)
     DEPENDS eigen-fetch
     CMAKE_ARGS
       ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_EIGEN}
       -DBUILD_TESTING:BOOL=OFF
       -DEIGEN_BUILD_DOC:BOOL=OFF
   )
 
+  external_add_cleanup_step(${proj})
   force_build(${proj})
 endmacro()

@@ -24,6 +24,8 @@ macro(fetch_vtk)
   ExternalProject_Add(
     vtk-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/vtk
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/vtk
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/vtk
     GIT_REPOSITORY ${EXTERNAL_REPO_VTK}
     GIT_TAG v${EXTERNAL_VERSION_VTK}
     GIT_SHALLOW TRUE
@@ -44,6 +46,7 @@ macro(compile_vtk)
   #message(STATUS "try_run_results_file: ${try_run_results_file}")
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_VTK}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -58,7 +61,7 @@ macro(compile_vtk)
       -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
     CMAKE_ARGS
       ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_VTK}
       #-DBUILD_SHARED_LIBS:BOOL=OFF
       -DBUILD_SHARED_LIBS:BOOL=ON
       -DBUILD_TESTING:BOOL=OFF
@@ -73,6 +76,7 @@ macro(compile_vtk)
       #-C ${try_run_results_file}
     #INSTALL_COMMAND make install
   )
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_VTK}/lib)
   force_build(${proj})
 endmacro()

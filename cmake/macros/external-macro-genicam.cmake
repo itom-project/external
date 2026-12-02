@@ -25,6 +25,8 @@ macro(fetch_genicam)
   ExternalProject_Add(
     genicam-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/genicam
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/genicam
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/genicam
     URL ${EXTERNAL_REPO_GENICAM}
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     CONFIGURE_COMMAND ""
@@ -66,6 +68,7 @@ macro(compile_genicam)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_GENICAM}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -79,9 +82,10 @@ macro(compile_genicam)
     BUILD_COMMAND ""
     INSTALL_COMMAND ${CMAKE_COMMAND} -E tar xf "${EXTERNAL_SOURCE_PREFIX}/genicam/Reference Implementation/${GENICAM_RUNTIME_ARCHIVE}"
     COMMAND ${CMAKE_COMMAND} -E tar xf "${EXTERNAL_SOURCE_PREFIX}/genicam/Reference Implementation/${GENICAM_SDK_ARCHIVE}"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${EXTERNAL_BUILD_PREFIX}/genicam-host/ ${EXTERNAL_INSTALL_PREFIX}/genicam-host
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${EXTERNAL_BUILD_PREFIX}/genicam-host/ ${EXTERNAL_INSTALL_DIR_GENICAM}
   )
-  #add_to_env(${proj}/lib)
+  #add_to_env(${EXTERNAL_INSTALL_NAME_GENICAM}/lib)
   #force_build(${proj})
 
+  external_add_cleanup_step(${proj})
 endmacro()

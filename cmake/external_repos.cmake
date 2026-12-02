@@ -41,5 +41,5 @@ set(EXTERNAL_REPO_VTK https://gitlab.kitware.com/vtk/vtk.git)
 set(EXTERNAL_REPO_PCL https://github.com/PointCloudLibrary/pcl.git)
 set(EXTERNAL_REPO_LIBUSB https://github.com/libusb/libusb-cmake.git)
 # Release Cycle of GeniCam probably related to Debian: So probably Month 04 and yearly Releases 3->2023, 4->2024 
-set(EXTERNAL_REPO_GENICAM https://www.emva.org/wp-content/uploads/GenICam_Package_2024.04.zip)
+set(EXTERNAL_REPO_GENICAM https://www.emva.org/wp-content/uploads/GenICam_Package_${EXTERNAL_VERSION_GENICAM}.zip)
 

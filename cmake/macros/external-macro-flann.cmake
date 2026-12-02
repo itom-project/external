@@ -23,6 +23,8 @@ macro(fetch_flann)
   ExternalProject_Add(
     flann-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/flann
     GIT_REPOSITORY ${EXTERNAL_REPO_FLANN}
     GIT_TAG ${EXTERNAL_VERSION_FLANN}
     GIT_SHALLOW TRUE
@@ -59,6 +61,7 @@ macro(compile_flann)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_FLANN}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -70,7 +73,7 @@ macro(compile_flann)
     DEPENDS ${FLANN_DEPENDS}
     CMAKE_ARGS
       ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_FLANN}
       -DBUILD_C_BINDINGS:BOOL=OFF
       -DBUILD_TESTS:BOOL=OFF
       -DBUILD_DOC:BOOL=OFF
@@ -90,14 +93,19 @@ macro(compile_flann)
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${VCPKG_INSTALLED_DIR}/include/lz4.h
         ${VCPKG_INSTALLED_DIR}/include/lz4hc.h
-        ${EXTERNAL_INSTALL_PREFIX}/${proj}/include
+        ${EXTERNAL_INSTALL_DIR_FLANN}/include
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${VCPKG_INSTALLED_DIR}/bin/lz4.dll
-        ${EXTERNAL_INSTALL_PREFIX}/${proj}/bin
+        ${EXTERNAL_INSTALL_DIR_FLANN}/bin
       DEPENDEES install
     )
   endif()
 
-  add_to_env(${proj}/lib)
+  if(WIN32)
+    external_add_cleanup_step(${proj} copy-lz4)
+  else()
+    external_add_cleanup_step(${proj})
+  endif()
+  add_to_env(${EXTERNAL_INSTALL_NAME_FLANN}/lib)
   force_build(${proj})
 endmacro()

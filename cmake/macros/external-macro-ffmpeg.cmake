@@ -30,6 +30,8 @@ macro(fetch_ffmpeg)
   ExternalProject_Add(
     ffmpeg-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/ffmpeg
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/ffmpeg
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/ffmpeg
     GIT_REPOSITORY ${EXTERNAL_REPO_FFMPEG}
     GIT_TAG n${EXTERNAL_VERSION_FFMPEG}
     GIT_SHALLOW TRUE
@@ -52,7 +54,7 @@ macro(compile_ffmpeg)
   # Out-of-tree autotools build in ${EXTERNAL_BUILD_PREFIX}/${proj}.
   # Required system packages (Ubuntu): nasm or yasm, libx264-dev, libx265-dev, libnuma-dev
   set(FFMPEG_CONFIGURE_ARGS
-    --prefix=${EXTERNAL_INSTALL_PREFIX}/${proj}
+    --prefix=${EXTERNAL_INSTALL_DIR_FFMPEG}
     --disable-doc
     --extra-libs=-lpthread
     --extra-libs=-ldl
@@ -77,6 +79,7 @@ macro(compile_ffmpeg)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_FFMPEG}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -91,6 +94,7 @@ macro(compile_ffmpeg)
     INSTALL_COMMAND ${EXTERNAL_MAKE_EXECUTABLE} install
     )
 
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_FFMPEG}/lib)
 
 endmacro()

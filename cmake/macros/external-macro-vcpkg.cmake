@@ -29,6 +29,8 @@ macro(fetch_vcpkg)
   ExternalProject_Add(
     vcpkg-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/vcpkg
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/vcpkg
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/vcpkg
     GIT_REPOSITORY ${EXTERNAL_REPO_VCPKG}
     GIT_TAG ${EXTERNAL_VERSION_VCPKG}
     GIT_SHALLOW TRUE
@@ -46,7 +48,7 @@ macro(compile_vcpkg)
   set(proj vcpkg-host)
 
   set(VCPKG_TRIPLET x64-windows)
-  set(VCPKG_INSTALLED_DIR ${EXTERNAL_INSTALL_PREFIX}/${proj}/vcpkg_installed/${VCPKG_TRIPLET} CACHE PATH "vcpkg manifest install output" FORCE)
+  set(VCPKG_INSTALLED_DIR ${EXTERNAL_INSTALL_DIR_VCPKG}/vcpkg_installed/${VCPKG_TRIPLET} CACHE PATH "vcpkg manifest install output" FORCE)
   set(VCPKG_PKGCONFIG_DIR ${VCPKG_INSTALLED_DIR}/lib/pkgconfig CACHE PATH "vcpkg pkgconfig directory" FORCE)
   set(VCPKG_PKGCONF_EXECUTABLE ${VCPKG_INSTALLED_DIR}/tools/pkgconf/pkgconf.exe CACHE FILEPATH "vcpkg-provided pkgconf executable" FORCE)
 
@@ -56,6 +58,7 @@ macro(compile_vcpkg)
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_VCPKG}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -72,9 +75,10 @@ macro(compile_vcpkg)
       ${VCPKG_RUN} ${EXTERNAL_SOURCE_PREFIX}/vcpkg/vcpkg.exe install
         --triplet ${VCPKG_TRIPLET}
         --x-manifest-root=${EXTERNAL_ROOT_DIR}
-        --x-install-root=${EXTERNAL_INSTALL_PREFIX}/${proj}/vcpkg_installed
+        --x-install-root=${EXTERNAL_INSTALL_DIR_VCPKG}/vcpkg_installed
         --x-buildtrees-root=${EXTERNAL_BUILD_PREFIX}/${proj}/buildtrees
         --downloads-root=${EXTERNAL_BUILD_PREFIX}/${proj}/downloads
     INSTALL_COMMAND ""
   )
+  external_add_cleanup_step(${proj})
 endmacro()

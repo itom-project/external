@@ -8,7 +8,9 @@ In order to learn more about **itom**, see the official homepage [itom.bitbucket
 
 This repository contains the CMake superbuild of the external dependencies of the
 **itom-project**. Every external is downloaded, built and installed to
-`<build>/external/Install/<name>-host`, unless it is already installed there.
+`<build>/external/Install/<name>-<version>` (e.g. `Install/qt-6.12.0`,
+`Install/opencv-5.1.0`; QtWebEngine is installed into the Qt directory), unless it is
+already installed there. The versions are defined in `cmake/external_versions.cmake`.
 
 | External    | Windows | Linux | Used by                                                       |
 | ----------- | :-----: | :---: | --------------------------------------------------------------|

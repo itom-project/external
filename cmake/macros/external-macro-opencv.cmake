@@ -23,6 +23,8 @@ macro(fetch_opencv)
   ExternalProject_Add(
     opencv-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/opencv
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/opencv
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/opencv
     GIT_REPOSITORY ${EXTERNAL_REPO_OPENCV}
     GIT_TAG ${EXTERNAL_VERSION_OPENCV}
     GIT_SHALLOW TRUE
@@ -53,7 +55,7 @@ macro(compile_opencv)
     -DBUILD_PERF_TESTS=OFF
     -DBUILD_opencv_apps=OFF
     -DCMAKE_BUILD_TYPE:STRING=${EXTERNAL_BUILD_TYPE}
-    -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/opencv-host
+    -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_OPENCV}
     -DfPIC:BOOL=ON
     # On Windows, OpenCV's own install step otherwise generates a "Windows pack" style
     # OpenCVConfig.cmake at the install root (expecting a <prefix>/x64/vcNN/lib layout for
@@ -68,7 +70,7 @@ macro(compile_opencv)
   # Without VTK_DIR, OpenCV does not search the externals' install tree.
   string(REGEX MATCH "^[0-9]+\\.[0-9]+" OPENCV_VTK_MAJOR_MINOR "${EXTERNAL_VERSION_VTK}")
   list(APPEND EXTERNAL_ARGS_OPENCV
-    -DVTK_DIR:PATH=${EXTERNAL_INSTALL_PREFIX}/vtk-host/lib/cmake/vtk-${OPENCV_VTK_MAJOR_MINOR})
+    -DVTK_DIR:PATH=${EXTERNAL_INSTALL_DIR_VTK}/lib/cmake/vtk-${OPENCV_VTK_MAJOR_MINOR})
 
   # Video I/O backends (videoio):
   # - Windows: Media Foundation (MSMF) and DirectShow (DSHOW), both part of Windows.
@@ -97,11 +99,12 @@ macro(compile_opencv)
       -DWITH_FFMPEG:BOOL=ON
       -DWITH_GSTREAMER:BOOL=${EXTERNAL_WITH_GSTREAMER})
     set(OPENCV_ENV ${CMAKE_COMMAND} -E env
-      "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig:${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig")
+      "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig:${EXTERNAL_INSTALL_DIR_GSTREAMER}/lib/pkgconfig")
   endif()
 
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_OPENCV}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -138,5 +141,10 @@ macro(compile_opencv)
     )
   endif()
 
-  add_to_env(${proj}/lib)
+  if(WIN32)
+    external_add_cleanup_step(${proj} install-debug)
+  else()
+    external_add_cleanup_step(${proj})
+  endif()
+  add_to_env(${EXTERNAL_INSTALL_NAME_OPENCV}/lib)
 endmacro()

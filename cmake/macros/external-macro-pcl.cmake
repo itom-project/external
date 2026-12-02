@@ -25,6 +25,8 @@ macro(fetch_pcl)
   ExternalProject_Add(
     pcl-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/pcl
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/pcl
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/pcl
     GIT_REPOSITORY ${EXTERNAL_REPO_PCL}
     GIT_TAG pcl-${EXTERNAL_VERSION_PCL}
     GIT_SHALLOW TRUE
@@ -45,6 +47,7 @@ macro(compile_pcl)
   get_try_run_results_file(${proj})
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_PCL}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -60,19 +63,19 @@ macro(compile_pcl)
       -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
     CMAKE_ARGS
       ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_PREFIX}/${proj}
+      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_PCL}
       #-DBUILD_SHARED_LIBS:BOOL=OFF
       -DBUILD_SHARED_LIBS:BOOL=ON
       #-DPCL_SHARED_LIBS:BOOL=OFF
       -DPCL_SHARED_LIBS:BOOL=ON
-      #-DVTK_DIR=${EXTERNAL_INSTALL_PREFIX}/vtk-host/
-      -DFLANN_ROOT=${EXTERNAL_INSTALL_PREFIX}/flann-host
-      #-DFLANN_INCLUDE_DIR=${EXTERNAL_INSTALL_PREFIX}/flann-host/include
-      #-DFLANN_LIBRARY=${EXTERNAL_INSTALL_PREFIX}/flann-host/lib/libflann_cpp_s.a
-      -DBOOST_ROOT=${EXTERNAL_INSTALL_PREFIX}/boost-host
-      -DBoost_ROOT=${EXTERNAL_INSTALL_PREFIX}/boost-host
+      #-DVTK_DIR=${EXTERNAL_INSTALL_DIR_VTK}/
+      -DFLANN_ROOT=${EXTERNAL_INSTALL_DIR_FLANN}
+      #-DFLANN_INCLUDE_DIR=${EXTERNAL_INSTALL_DIR_FLANN}/include
+      #-DFLANN_LIBRARY=${EXTERNAL_INSTALL_DIR_FLANN}/lib/libflann_cpp_s.a
+      -DBOOST_ROOT=${EXTERNAL_INSTALL_DIR_BOOST}
+      -DBoost_ROOT=${EXTERNAL_INSTALL_DIR_BOOST}
       -DPCL_BUILD_WITH_BOOST_DYNAMIC_LINKING_WIN32:BOOL=ON
-      -DVTK_ROOT=${EXTERNAL_INSTALL_PREFIX}/vtk-host
+      -DVTK_ROOT=${EXTERNAL_INSTALL_DIR_VTK}
       -DWITH_CUDA:BOOL=OFF
       # outofcore unconditionally links Boost::system, which no longer exists
       # as a buildable/linkable Boost component (boost::system is header-only
@@ -83,16 +86,17 @@ macro(compile_pcl)
       -DWITH_OPENMP:BOOL=ON
       -DWITH_OPENNI:BOOL=OFF
       -DWITH_OPENNI2:BOOL=OFF
-      #-DPCAP_INCLUDE_DIR:PATH=${EXTERNAL_INSTALL_PREFIX}/pcap-host/include
-      #-DPCAP_LIBRARY:PATH=${EXTERNAL_INSTALL_PREFIX}/pcap-host/lib
+      #-DPCAP_INCLUDE_DIR:PATH=${EXTERNAL_INSTALL_DIR_PCAP}/include
+      #-DPCAP_LIBRARY:PATH=${EXTERNAL_INSTALL_DIR_PCAP}/lib
       # glew-host is not built; qhull is found via QHULL_ROOT / CMAKE_PREFIX_PATH
-      -DQHULL_ROOT:PATH=${EXTERNAL_INSTALL_PREFIX}/qhull-host
+      -DQHULL_ROOT:PATH=${EXTERNAL_INSTALL_DIR_QHULL}
       -DWITH_QT:STRING=QT6
       #-C ${try_run_results_file}
   )
   # Note (Windows): the lz4 headers that FLANN's headers include are copied
   # into FLANN's install tree by compile_flann().
 
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_PCL}/lib)
   force_build(${proj})
 endmacro()

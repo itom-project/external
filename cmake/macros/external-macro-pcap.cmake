@@ -25,6 +25,8 @@ macro(fetch_pcap)
   ExternalProject_Add(
     pcap-fetch
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/pcap
+    BINARY_DIR ${EXTERNAL_SOURCE_PREFIX}/pcap
+    INSTALL_DIR ${EXTERNAL_SOURCE_PREFIX}/pcap
     GIT_REPOSITORY ${EXTERNAL_REPO_PCAP}
     GIT_TAG libpcap-${EXTERNAL_VERSION_PCAP}
     GIT_SHALLOW TRUE
@@ -43,6 +45,7 @@ macro(compile_pcap)
   set(proj pcap-host)
   ExternalProject_Add(
     ${proj}
+    INSTALL_DIR ${EXTERNAL_INSTALL_DIR_PCAP}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1
@@ -52,13 +55,14 @@ macro(compile_pcap)
     DOWNLOAD_COMMAND ""
     DEPENDS pcap-fetch
     CONFIGURE_COMMAND ${EXTERNAL_SOURCE_PREFIX}/pcap/configure
-      -prefix ${EXTERNAL_INSTALL_PREFIX}/pcap-host
+      -prefix ${EXTERNAL_INSTALL_DIR_PCAP}
       #
       #-release
       #-shared
     BUILD_COMMAND make -j${EXTERNAL_PARALLEL_JOBS}
     #INSTALL_COMMAND make install
   )
-  add_to_env(${proj}/lib)
+  external_add_cleanup_step(${proj})
+  add_to_env(${EXTERNAL_INSTALL_NAME_PCAP}/lib)
   force_build(${proj})
 endmacro()

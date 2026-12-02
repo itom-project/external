@@ -79,33 +79,34 @@ include(external_config)
 include(external_prefix)
 # versions first: some repository URLs contain the version (e.g. GLEW)
 include(external_versions)
+include(external_install_dirs)
 include(external_repos)
 include(external_modules)
 include(external_components)
 #include("${CMAKE_CURRENT_LIST_DIR}/cmake/external_macros.cmake") # check actual filename
 include(external_macros)
 
-set(FFMPEG_ROOT ${EXTERNAL_INSTALL_PREFIX}/ffmpeg-host)
+set(FFMPEG_ROOT ${EXTERNAL_INSTALL_DIR_FFMPEG})
 
 # Prepend the install trees of the external projects, but keep any user given
 # CMAKE_PREFIX_PATH (e.g. an existing Qt installation) as a fallback.
 set(CMAKE_PREFIX_PATH
-    ${EXTERNAL_INSTALL_PREFIX}/ffmpeg-host
-    ${EXTERNAL_INSTALL_PREFIX}/ffmpeg-host/lib/pkgconfig
-    ${EXTERNAL_INSTALL_PREFIX}/gstreamer-host
-    ${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig
-    ${EXTERNAL_INSTALL_PREFIX}/opencv-host
-    ${EXTERNAL_INSTALL_PREFIX}/qt-host
-    ${EXTERNAL_INSTALL_PREFIX}/qt-host/lib/cmake/Qt6
-    ${EXTERNAL_INSTALL_PREFIX}/vtk-host/lib/cmake
-    ${EXTERNAL_INSTALL_PREFIX}/pcl-host
-    ${EXTERNAL_INSTALL_PREFIX}/boost-host
-    ${EXTERNAL_INSTALL_PREFIX}/flann-host
-    ${EXTERNAL_INSTALL_PREFIX}/eigen-host
-    ${EXTERNAL_INSTALL_PREFIX}/glew-host
-    ${EXTERNAL_INSTALL_PREFIX}/glib-host
-    ${EXTERNAL_INSTALL_PREFIX}/qhull-host
-    ${EXTERNAL_INSTALL_PREFIX}/libusb-host
+    ${EXTERNAL_INSTALL_DIR_FFMPEG}
+    ${EXTERNAL_INSTALL_DIR_FFMPEG}/lib/pkgconfig
+    ${EXTERNAL_INSTALL_DIR_GSTREAMER}
+    ${EXTERNAL_INSTALL_DIR_GSTREAMER}/lib/pkgconfig
+    ${EXTERNAL_INSTALL_DIR_OPENCV}
+    ${EXTERNAL_INSTALL_DIR_QT}
+    ${EXTERNAL_INSTALL_DIR_QT}/lib/cmake/Qt6
+    ${EXTERNAL_INSTALL_DIR_VTK}/lib/cmake
+    ${EXTERNAL_INSTALL_DIR_PCL}
+    ${EXTERNAL_INSTALL_DIR_BOOST}
+    ${EXTERNAL_INSTALL_DIR_FLANN}
+    ${EXTERNAL_INSTALL_DIR_EIGEN}
+    ${EXTERNAL_INSTALL_DIR_GLEW}
+    ${EXTERNAL_INSTALL_DIR_GLIB}
+    ${EXTERNAL_INSTALL_DIR_QHULL}
+    ${EXTERNAL_INSTALL_DIR_LIBUSB}
     ${CMAKE_PREFIX_PATH}
     )
 
@@ -226,8 +227,8 @@ endif()
 if(EXTERNAL_WITH_GLEW)
     if(WIN32)
         set(GLEW_FOUND FALSE)
-        if(EXISTS "${EXTERNAL_INSTALL_PREFIX}/glew-host/include/GL/glew.h"
-           AND EXISTS "${EXTERNAL_INSTALL_PREFIX}/glew-host/lib/glew32.lib")
+        if(EXISTS "${EXTERNAL_INSTALL_DIR_GLEW}/include/GL/glew.h"
+           AND EXISTS "${EXTERNAL_INSTALL_DIR_GLEW}/lib/glew32.lib")
             set(GLEW_FOUND TRUE)
         endif()
     else()
@@ -249,7 +250,7 @@ find_package(OpenCV ${EXTERNAL_VERSION_OPENCV} QUIET)
 # Windows: OpenCV is only complete with the Debug libraries as well (built by the
 # build-debug/install-debug steps of opencv-host, see external-macro-opencv.cmake).
 if(WIN32 AND OpenCV_FOUND AND NOT EXTERNAL_BUILD_TYPE STREQUAL "Debug")
-    file(GLOB_RECURSE _opencv_debug_libs "${EXTERNAL_INSTALL_PREFIX}/opencv-host/opencv_core*d.lib")
+    file(GLOB_RECURSE _opencv_debug_libs "${EXTERNAL_INSTALL_DIR_OPENCV}/opencv_core*d.lib")
     if(NOT _opencv_debug_libs)
         message(STATUS "OpenCV: Debug libraries are missing")
         set(OpenCV_FOUND FALSE)

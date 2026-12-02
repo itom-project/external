@@ -76,10 +76,59 @@ endfunction()
 #
 # Run the build and install step of an external project on every build, even if
 # nothing changed (only useful when editing the sources of an external project).
+# EXTERNAL_CLEAN_BUILD: reduce the disk space of the external build.
+#   1: Source, Build and Install directories are kept (default)
+#   2: Source and Install are kept; Build/<project> is deleted as soon as the project
+#      is built and installed (projects that build inside their source directory,
+#      e.g. Boost, keep their build files)
+#   3: only Install is kept; Build/<project> and Source/<name> are deleted as soon as
+#      the project is built and installed
+# The stamps (Stamp/<project>) are kept, so finished projects are not built again.
+# A project whose version changes is built again from scratch (it is downloaded again).
+set(EXTERNAL_CLEAN_BUILD 1 CACHE STRING
+    "Delete build (2) or build and source (3) directories of an external after its installation; 1: keep everything.")
+set_property(CACHE EXTERNAL_CLEAN_BUILD PROPERTY STRINGS 1 2 3)
+if(NOT EXTERNAL_CLEAN_BUILD MATCHES "^[123]$")
+  message(FATAL_ERROR "EXTERNAL_CLEAN_BUILD must be 1, 2 or 3, got '${EXTERNAL_CLEAN_BUILD}'.")
+endif()
+
+# external_add_cleanup_step(<proj> [<step> ...])
+#
+# Adds the step 'cleanup' to the external project <proj>, which deletes its build
+# directory (EXTERNAL_CLEAN_BUILD >= 2) and source directory (EXTERNAL_CLEAN_BUILD 3)
+# after the install step and after the given additional steps of the project (e.g.
+# install-debug), i.e. after the project is completely built and installed.
+function(external_add_cleanup_step proj)
+  if(EXTERNAL_CLEAN_BUILD LESS 2)
+    return()
+  endif()
+  ExternalProject_Get_Property(${proj} SOURCE_DIR BINARY_DIR)
+  set(_commands "")
+  if(NOT BINARY_DIR STREQUAL SOURCE_DIR)
+    list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${BINARY_DIR}")
+  endif()
+  if(EXTERNAL_CLEAN_BUILD EQUAL 3)
+    list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${SOURCE_DIR}")
+  endif()
+  if(NOT _commands)
+    return()
+  endif()
+  ExternalProject_Add_Step(${proj} cleanup
+    ${_commands}
+    COMMENT "Cleaning up '${proj}' (EXTERNAL_CLEAN_BUILD=${EXTERNAL_CLEAN_BUILD})"
+    DEPENDEES install ${ARGN}
+    WORKING_DIRECTORY ${EXTERNAL_BUILD_PREFIX}
+  )
+endfunction()
+
 # Off by default: all externals are pinned to release tags, so a finished project
 # must not be built and installed again on every build.
 option(EXTERNAL_FORCE_BUILD
     "Build and install the external projects again on every build (for development of the externals)." OFF)
+if(EXTERNAL_FORCE_BUILD AND EXTERNAL_CLEAN_BUILD EQUAL 3)
+  message(FATAL_ERROR "EXTERNAL_FORCE_BUILD requires the sources of the externals, "
+    "which are deleted with EXTERNAL_CLEAN_BUILD=3. Use EXTERNAL_CLEAN_BUILD 1 or 2.")
+endif()
 macro(force_build proj)
   if(EXTERNAL_FORCE_BUILD)
     ExternalProject_Add_Step(${proj} forcebuild
