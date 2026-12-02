@@ -50,8 +50,14 @@ set(EXTERNAL_VERSION_VTK 9.5.2)
 # (Boost::system), therefore BUILD_outofcore is disabled in external-macro-pcl.cmake.
 set(EXTERNAL_VERSION_PCL 1.15.1)
 
-# GenICam: version of the EMVA GenICam package (GenICam_Package_<version>.zip)
-set(EXTERNAL_VERSION_GENICAM 2024.04)
+# GenICam: version of the EMVA GenICam package (GenICam_Package_<version>.zip) and of
+# the GenApi reference implementation contained in it. The source code of the reference
+# implementation is only available to members of the EMVA GenICam working group, so the
+# platform specific binary packages (Runtime + SDK) of the package are used.
+# EXTERNAL_HASH_GENICAM: SHA256 of the package zip.
+set(EXTERNAL_VERSION_GENICAM 2026.07)
+set(EXTERNAL_VERSION_GENAPI 3.5.1)
+set(EXTERNAL_HASH_GENICAM e74b8d982c3e7697399b03c254b6e8c596eddf0279959eba7de18734e279b64f)
 
 # libusb-cmake tags are v<libusb version>-<revision of libusb-cmake>, e.g. v1.0.30-0;
 # check the existing tags when changing the version (there is no tag for 1.0.26).

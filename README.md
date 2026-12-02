@@ -50,6 +50,13 @@ The platform name `EXTERNAL_PLATFORM_NAME` is detected from the target system
 FFmpeg, GStreamer and GLib are not built on Windows: OpenCV uses the video backends of
 Windows there (see [OpenCV video I/O](#opencv-video-io)).
 
+GenICam is the only external that is not built from source: the source code of the
+GenICam (GenApi) reference implementation is only available to members of the EMVA
+GenICam working group. Therefore the platform specific binary packages (Runtime + SDK)
+of the public [EMVA GenICam package](https://www.emva.org/standards-technology/genicam/genicam-downloads/)
+are downloaded and extracted (package 2026.07, GenApi 3.5.1; `EXTERNAL_VERSION_GENICAM`
+and `EXTERNAL_VERSION_GENAPI` in `cmake/external_versions.cmake`).
+
 ### How do I get set up? ###
 
 Clone this repository:
@@ -181,7 +188,7 @@ systems:
 | Boost                 | `bootstrap.bat` + b2              | b2                           | MSVC ²           |
 | Python                | `PCbuild\build.bat` ¹             | MSBuild                      | MSVC ²           |
 | vcpkg packages ³      | `vcpkg install` ¹                 | CMake + Ninja (VS bundled)   | MSVC             |
-| GenICam               | prebuilt binaries, only extracted | –                            | prebuilt (VC141) |
+| GenICam ⁴             | prebuilt binaries, only extracted | –                            | prebuilt (VC142) |
 
 ¹ Runs inside the Visual Studio x64 developer environment (`vcvars64.bat`), with the CMake
 and Ninja bundled with Visual Studio first on `PATH`. If MSYS2 is on `PATH`, its `cmake.exe`,
@@ -193,6 +200,10 @@ Visual Studio version is hardcoded.
 ³ vcpkg only provides the prebuilt MSVC library lz4 for FLANN (and pkgconf to find it). It
 is only run if FLANN has to be built. FLANN's install contains `lz4.h`, `lz4hc.h` and
 `lz4.dll`, so it is self-contained for PCL and itom.
+
+⁴ The GenICam source code is only available to EMVA GenICam members, so the binary
+packages of the EMVA GenICam package are used (Windows: `Win64_x64`, built with VC142,
+binary compatible with newer MSVC versions).
 
 
 ### Building on Ubuntu ###
