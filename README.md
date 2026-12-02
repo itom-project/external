@@ -8,9 +8,25 @@ In order to learn more about **itom**, see the official homepage [itom.bitbucket
 
 This repository contains the CMake superbuild of the external dependencies of the
 **itom-project**. Every external is downloaded, built and installed to
-`<build>/external/Install/<name>-<version>` (e.g. `Install/qt-6.12.0`,
-`Install/opencv-5.1.0`; QtWebEngine is installed into the Qt directory), unless it is
-already installed there. The versions are defined in `cmake/external_versions.cmake`.
+`<build>/external/Install/<platform>/<name>-<version>` (e.g.
+`Install/Win11x64/qt-6.12.0`, `Install/Ubuntu2604/opencv-5.1.0`; QtWebEngine is
+installed into the Qt directory), unless it is already installed there. The versions
+are defined in `cmake/external_versions.cmake`.
+
+Downloads and sources are shared between platforms, build and install directories are
+separated per platform (in preparation for cross compilation):
+
+    <build>/external/
+        Download/<project>                   shared
+        Source/<name>                        shared
+        Build/<platform>/<project>
+        Stamp/<platform>/<project>
+        Install/<platform>/<name>-<version>
+
+The platform name `EXTERNAL_PLATFORM_NAME` is detected from the target system
+(Windows: `Win<10|11><arch>`, e.g. `Win11x64`; Linux: `<ID><VERSION_ID>` from
+`/etc/os-release`, e.g. `Ubuntu2604`, plus the architecture if it is not x86_64; macOS:
+`macOS<version><arch>`). For cross compilation, the toolchain file sets it.
 
 | External    | Windows | Linux | Used by                                                       |
 | ----------- | :-----: | :---: | --------------------------------------------------------------|
@@ -76,6 +92,8 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 | `EXTERNAL_FORCE_BUILD`         | `OFF`           | build and install every external again on each build (only for development of the externals) |
 | `EXTERNAL_REGISTER_LD_PATHS`   | `OFF`           | Linux: register the library directories in `/etc/ld.so.conf.d` (calls sudo) |
 | `EXTERNAL_MSYS2_ROOT`          | `C:/msys64`     | Windows: MSYS2 installation that is hidden from all builds, if installed |
+| `EXTERNAL_PLATFORM_NAME`       | detected        | platform directory below `Build`, `Stamp` and `Install` (e.g. `Win11x64`, `Ubuntu2604`); set by the toolchain file for cross compilation |
+| `EXTERNAL_CLEAN_BUILD`         | `1`             | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after its installation; `3` also delete `Source/<name>` (only `Install` is kept) |
 
 #### Memory ####
 

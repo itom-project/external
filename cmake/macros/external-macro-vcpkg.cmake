@@ -59,6 +59,9 @@ macro(compile_vcpkg)
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_VCPKG}
+    STAMP_DIR ${EXTERNAL_STAMP_PREFIX}/${proj}
+    TMP_DIR ${EXTERNAL_TMP_PREFIX}/${proj}
+    BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     # Ninja: run the steps in the console pool, i.e. one external project at a
     # time, since each project already uses EXTERNAL_PARALLEL_JOBS jobs itself.
     USES_TERMINAL_CONFIGURE 1

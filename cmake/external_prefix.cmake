@@ -18,6 +18,90 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
+# Platform name (EXTERNAL_PLATFORM_NAME), e.g. Win11x64 or Ubuntu2604.
+#
+# Build, stamp, temporary and install directories of the externals are separated per
+# platform; downloads and sources are shared (same versions for all platforms):
+#   ${base}/Download/<project>                 (shared)
+#   ${base}/Source/<name>                      (shared)
+#   ${base}/Build/<platform>/<project>
+#   ${base}/Stamp/<platform>/<project>         (*-fetch projects: ${base}/Stamp/<project>)
+#   ${base}/tmp/<platform>/<project>
+#   ${base}/Install/<platform>/<name>-<version>
+#
+# For cross compilation, the toolchain file defines EXTERNAL_PLATFORM_NAME. Otherwise it
+# is detected from the target system:
+#   Windows: Win<10|11><arch>        (e.g. Win11x64)
+#   Linux:   <ID><VERSION_ID>[<arch>] from /etc/os-release, the architecture only if it
+#            is not x86_64 (e.g. Ubuntu2604, Debian13arm64)
+#   macOS:   macOS<major version><arch> (e.g. macOS15arm64)
+function(_external_detect_platform_name out_var)
+  # architecture
+  set(_arch "${CMAKE_SYSTEM_PROCESSOR}")
+  if(WIN32 AND CMAKE_GENERATOR_PLATFORM)
+    set(_arch "${CMAKE_GENERATOR_PLATFORM}")
+  endif()
+  string(TOLOWER "${_arch}" _arch)
+  if(_arch MATCHES "^(amd64|x86_64|x64)$")
+    set(_arch "x64")
+  elseif(_arch MATCHES "^(aarch64|arm64)$")
+    set(_arch "arm64")
+  elseif(_arch MATCHES "^(i[3-6]86|x86|win32)$")
+    set(_arch "x86")
+  endif()
+
+  if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    # Windows 11 has the build number >= 22000 (CMAKE_SYSTEM_VERSION 10.0.<build>)
+    set(_win "Win10")
+    if(CMAKE_SYSTEM_VERSION MATCHES "^10\\.0\\.([0-9]+)" AND CMAKE_MATCH_1 GREATER_EQUAL 22000)
+      set(_win "Win11")
+    endif()
+    set(_name "${_win}${_arch}")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING AND EXISTS "/etc/os-release")
+    file(STRINGS "/etc/os-release" _os_release)
+    set(_id "Linux")
+    set(_version "")
+    foreach(_line IN LISTS _os_release)
+      if(_line MATCHES "^ID=\"?([^\"]*)\"?$")
+        set(_id "${CMAKE_MATCH_1}")
+      elseif(_line MATCHES "^VERSION_ID=\"?([^\"]*)\"?$")
+        set(_version "${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    # ubuntu -> Ubuntu, 26.04 -> 2604
+    string(SUBSTRING "${_id}" 0 1 _first)
+    string(SUBSTRING "${_id}" 1 -1 _rest)
+    string(TOUPPER "${_first}" _first)
+    string(REPLACE "." "" _version "${_version}")
+    set(_name "${_first}${_rest}${_version}")
+    if(NOT _arch STREQUAL "x64")
+      string(APPEND _name "${_arch}")
+    endif()
+  elseif(APPLE)
+    string(REGEX MATCH "^[0-9]+" _major "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    if(NOT _major)
+      execute_process(COMMAND sw_vers -productVersion OUTPUT_VARIABLE _ver
+        OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+      string(REGEX MATCH "^[0-9]+" _major "${_ver}")
+    endif()
+    set(_name "macOS${_major}${_arch}")
+  else()
+    # e.g. cross compilation without EXTERNAL_PLATFORM_NAME in the toolchain file
+    set(_name "${CMAKE_SYSTEM_NAME}${_arch}")
+  endif()
+  set(${out_var} "${_name}" PARENT_SCOPE)
+endfunction()
+
+if(NOT EXTERNAL_PLATFORM_NAME)
+  _external_detect_platform_name(_external_platform_name)
+  set(EXTERNAL_PLATFORM_NAME "${_external_platform_name}" CACHE STRING
+    "Platform name of the external builds (directory below Build, Stamp and Install), e.g. Win11x64 or Ubuntu2604. Set by the toolchain file for cross compilation.")
+  unset(_external_platform_name)
+endif()
+message(STATUS "External projects: platform ${EXTERNAL_PLATFORM_NAME}")
+
 set(EXTERNAL_SOURCE_PREFIX ${base}/Source)
-set(EXTERNAL_BUILD_PREFIX ${base}/Build)
-set(EXTERNAL_INSTALL_PREFIX ${base}/Install)
+set(EXTERNAL_BUILD_PREFIX ${base}/Build/${EXTERNAL_PLATFORM_NAME})
+set(EXTERNAL_INSTALL_PREFIX ${base}/Install/${EXTERNAL_PLATFORM_NAME})
+set(EXTERNAL_STAMP_PREFIX ${base}/Stamp/${EXTERNAL_PLATFORM_NAME})
+set(EXTERNAL_TMP_PREFIX ${base}/tmp/${EXTERNAL_PLATFORM_NAME})

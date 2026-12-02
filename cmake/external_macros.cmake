@@ -132,7 +132,7 @@ endif()
 macro(force_build proj)
   if(EXTERNAL_FORCE_BUILD)
     ExternalProject_Add_Step(${proj} forcebuild
-      COMMAND ${CMAKE_COMMAND} -E remove ${base}/Stamp/${proj}/${proj}-build
+      COMMAND ${CMAKE_COMMAND} -E remove ${EXTERNAL_STAMP_PREFIX}/${proj}/${proj}-build
       DEPENDEES configure
       DEPENDERS build
       ALWAYS 1
