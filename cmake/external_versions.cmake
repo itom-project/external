@@ -39,6 +39,11 @@ set(EXTERNAL_VERSION_QT 6.12.0)
 # Only used for Qt >= 6.12; for older Qt, qtwebengine is a submodule of qt5.git.
 set(EXTERNAL_VERSION_QTWEBENGINE 6.140.0)
 
+# Qt Advanced Docking System: docking system of the itom main window. Supported range of
+# itom: 5.1.x (the CMake package is compatible within the same major version).
+set(EXTERNAL_VERSION_QTADS 5.1.1)
+set(EXTERNAL_TAG_QTADS v${EXTERNAL_VERSION_QTADS})
+
 set(EXTERNAL_VERSION_GLEW 2.2.0)
 set(EXTERNAL_VERSION_EIGEN 3.4.0)
 set(EXTERNAL_VERSION_FLANN 1.9.2)

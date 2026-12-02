@@ -161,6 +161,7 @@ include(macros/external-macro-gstreamer)
 include(macros/external-macro-opencv)
 
 include(macros/external-macro-qt)
+include(macros/external-macro-qtads)
 include(macros/external-macro-glew)
 include(macros/external-macro-eigen)
 include(macros/external-macro-vtk)

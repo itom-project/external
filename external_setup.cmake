@@ -1,4 +1,4 @@
-# - itom software - 
+# - itom software -
 # URL: http://www.uni-stuttgart.de/ito
 # Copyright (C) 2023, Institut fuer Technische Optik (ITO),
 # Universitaet Stuttgart, Germany
@@ -98,6 +98,7 @@ set(CMAKE_PREFIX_PATH
     ${EXTERNAL_INSTALL_PREFIX}/opencv-host/lib/cmake/opencv4
     ${EXTERNAL_INSTALL_PREFIX}/qt-host
     ${EXTERNAL_INSTALL_PREFIX}/qt-host/lib/cmake/Qt6
+    ${EXTERNAL_INSTALL_PREFIX}/qtads-host
     ${EXTERNAL_INSTALL_PREFIX}/vtk-host/lib/cmake
     ${EXTERNAL_INSTALL_PREFIX}/pcl-host
     ${EXTERNAL_INSTALL_PREFIX}/boost-host
@@ -133,10 +134,25 @@ if(NOT Qt6_FOUND)
     set(EXTERNAL_DEPENDEDCY_VTK ${EXTERNAL_DEPENDEDCY_VTK} ${EXTERNAL_DEPENDENCY_AFTER_QT})
     set(EXTERNAL_DEPENDEDCY_PCL ${EXTERNAL_DEPENDEDCY_PCL} ${EXTERNAL_DEPENDENCY_AFTER_QT})
     set(EXTERNAL_REBUILD_VTK ON)
+    # the docking system links Qt: build it again together with Qt
+    set(EXTERNAL_DEPENDENCY_QTADS ${EXTERNAL_DEPENDENCY_QTADS} ${EXTERNAL_DEPENDENCY_AFTER_QT})
+    set(EXTERNAL_REBUILD_QTADS ON)
 else(NOT Qt6_FOUND)
     message(STATUS "Qt v${EXTERNAL_VERSION_QT}: yes")
     qt_standard_project_setup()
 endif(NOT Qt6_FOUND)
+
+# Qt Advanced Docking System (docking system of the itom main window), found by its
+# CMake package qtadvanceddocking-qt6. It is built again, whenever Qt is built.
+find_package(qtadvanceddocking-qt6 ${EXTERNAL_VERSION_QTADS} QUIET)
+if(NOT qtadvanceddocking-qt6_FOUND OR EXTERNAL_REBUILD_QTADS)
+    message(STATUS "Qt Advanced Docking System v${EXTERNAL_VERSION_QTADS}: no")
+    set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+    fetch_qtads()
+    compile_qtads()
+else()
+    message(STATUS "Qt Advanced Docking System v${EXTERNAL_VERSION_QTADS}: yes")
+endif()
 
 fetch_python()
 compile_python()

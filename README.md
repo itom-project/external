@@ -14,6 +14,7 @@ This repository contains the CMake superbuild of the external dependencies of th
 | ----------- | :-----: | :---: | --------------------------------------------------------------|
 | Qt          |    X    |   X   | itom, plugins, designer plugins                               |
 | QtWebEngine |    X    |   X   | help viewer, plotlyPlot designer plugin (always built)        |
+| Qt ADS      |    X    |   X   | itom main window (docking of toolboxes, scripts and figures)  |
 | Python      |    X    |   X   | itom's embedded Python                                        |
 | OpenCV      |    X    |   X   | itom, plugins (e.g. OpenCVGrabber)                            |
 | VTK         |    X    |   X   | PCL, vtk3dVisualizer designer plugin                          |
@@ -62,6 +63,11 @@ build runs them one after another (`--parallel 1`). As long as an external is mi
 configuring itomProject stops after the external projects; after a successful build, the
 second configure run finds them and continues with itom, plugins and designer plugins.
 Qt (including QtWebEngine) is always built first; the other externals wait for it.
+
+*Qt ADS* is the [Qt Advanced Docking System](https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System)
+(LGPL 2.1). It is built as shared library against the Qt of this superbuild and is
+installed to `qtads-host`. itom finds it by its CMake package `qtadvanceddocking-qt6`.
+On Linux it uses private headers of QtGui (part of `qt-host`) and links `xcb`.
 
 #### CMake options ####
 
@@ -144,6 +150,7 @@ systems:
 | Qt                    | `configure.bat` → CMake ¹         | Ninja (VS bundle)            | MSVC             |
 | QtWebEngine           | `qt-configure-module.bat`         |                              |                  |
 |                       | → CMake + Chromium's GN ¹         | Ninja (VS bundle)            | MSVC             |
+| Qt ADS                | CMake                             | VS2026 / MSBuild             | MSVC             |
 | VTK                   | CMake                             | VS2026 / MSBuild             | MSVC             |
 | PCL                   | CMake                             | VS2026 / MSBuild             | MSVC             |
 | OpenCV                | CMake                             | VS2026 / MSBuild             | MSVC             |
