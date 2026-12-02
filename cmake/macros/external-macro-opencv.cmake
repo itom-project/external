@@ -77,6 +77,14 @@ macro(compile_opencv)
   # - Linux/macOS: FFmpeg (ffmpeg-host) and, optionally, GStreamer (gstreamer-host),
   #   both found via pkg-config.
   if(WIN32)
+    # OpenCV 5 installs its CMake config on Windows by default to "." (the install
+    # root). With OPENCV_SKIP_CMAKE_ROOT_CONFIG, OpenCVModules.cmake is placed there,
+    # but its relative import prefix points one directory above the install prefix,
+    # so all library paths are wrong. Install the config like on Linux into
+    # lib/cmake/opencv<major>; find_package(OpenCV) finds it below the install prefix.
+    string(REGEX MATCH "^[0-9]+" _opencv_major "${EXTERNAL_VERSION_OPENCV}")
+    list(APPEND EXTERNAL_ARGS_OPENCV
+      -DOPENCV_CONFIG_INSTALL_PATH:PATH=lib/cmake/opencv${_opencv_major})
     list(APPEND EXTERNAL_ARGS_OPENCV
       -DWITH_MSMF:BOOL=ON
       -DWITH_DSHOW:BOOL=ON
@@ -109,5 +117,26 @@ macro(compile_opencv)
                   ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE} --parallel ${EXTERNAL_PARALLEL_JOBS}
     INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE}
   )
+
+  # Windows: itom needs OpenCV in Release and in Debug (with MSVC, Debug builds of
+  # itom and its plugins must link the Debug libraries of OpenCV, which use the
+  # Debug C runtime). OpenCV is configured with a multi-config generator (Visual
+  # Studio), so the Debug configuration is built and installed from the same build
+  # directory into the same prefix; the Debug libraries have the suffix 'd'
+  # (e.g. opencv_core510d.lib) and OpenCVConfig.cmake selects them by configuration.
+  if(WIN32 AND NOT EXTERNAL_BUILD_TYPE STREQUAL "Debug")
+    ExternalProject_Add_Step(${proj} build-debug
+      COMMAND ${OPENCV_ENV}
+              ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} --config Debug --parallel ${EXTERNAL_PARALLEL_JOBS}
+      DEPENDEES build
+      USES_TERMINAL 1
+    )
+    ExternalProject_Add_Step(${proj} install-debug
+      COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/${proj} --config Debug
+      DEPENDEES install build-debug
+      USES_TERMINAL 1
+    )
+  endif()
+
   add_to_env(${proj}/lib)
 endmacro()

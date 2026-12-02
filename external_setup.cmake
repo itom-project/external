@@ -94,8 +94,7 @@ set(CMAKE_PREFIX_PATH
     ${EXTERNAL_INSTALL_PREFIX}/ffmpeg-host/lib/pkgconfig
     ${EXTERNAL_INSTALL_PREFIX}/gstreamer-host
     ${EXTERNAL_INSTALL_PREFIX}/gstreamer-host/lib/pkgconfig
-    ${EXTERNAL_INSTALL_PREFIX}/opencv-host/lib
-    ${EXTERNAL_INSTALL_PREFIX}/opencv-host/lib/cmake/opencv4
+    ${EXTERNAL_INSTALL_PREFIX}/opencv-host
     ${EXTERNAL_INSTALL_PREFIX}/qt-host
     ${EXTERNAL_INSTALL_PREFIX}/qt-host/lib/cmake/Qt6
     ${EXTERNAL_INSTALL_PREFIX}/vtk-host/lib/cmake
@@ -246,8 +245,17 @@ else()
     message(STATUS "GLEW: disabled (EXTERNAL_WITH_GLEW=OFF)")
 endif()
 
-#does not build, problem with ffmpeg // check linux
 find_package(OpenCV ${EXTERNAL_VERSION_OPENCV} QUIET)
+# Windows: OpenCV is only complete with the Debug libraries as well (built by the
+# build-debug/install-debug steps of opencv-host, see external-macro-opencv.cmake).
+if(WIN32 AND OpenCV_FOUND AND NOT EXTERNAL_BUILD_TYPE STREQUAL "Debug")
+    file(GLOB_RECURSE _opencv_debug_libs "${EXTERNAL_INSTALL_PREFIX}/opencv-host/opencv_core*d.lib")
+    if(NOT _opencv_debug_libs)
+        message(STATUS "OpenCV: Debug libraries are missing")
+        set(OpenCV_FOUND FALSE)
+    endif()
+    unset(_opencv_debug_libs)
+endif()
 if(NOT OpenCV_FOUND OR EXTERNAL_REBUILD_OPENCV)
     message(STATUS "OpenCV v${EXTERNAL_VERSION_OPENCV}: no")
     set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
