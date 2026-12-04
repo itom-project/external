@@ -223,10 +223,15 @@ ExternalProject_Add(
     USES_TERMINAL_INSTALL 1
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/boost
     DOWNLOAD_COMMAND ""
+    # The build directory is platform specific, the sources are shared. bootstrap and
+    # b2 must run in the source directory (Jamroot, project-config.jam); b2 writes its
+    # intermediate files to --build-dir instead of <source>/bin.v2.
+    BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     DEPENDS boost-fetch
-    BUILD_IN_SOURCE 1
-    CONFIGURE_COMMAND ${Boost_Bootstrap_Command} ${BOOST_CONFIG_ARGS}
-    BUILD_COMMAND ${Boost_b2_Command} ${BOOST_B2_ARGS}
+    CONFIGURE_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR>
+      ${Boost_Bootstrap_Command} ${BOOST_CONFIG_ARGS}
+    BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR>
+      ${Boost_b2_Command} ${BOOST_B2_ARGS} --build-dir=<BINARY_DIR>
     INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
     LOG_BUILD 1
     LOG_CONFIGURE 1

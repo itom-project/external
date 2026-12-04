@@ -18,9 +18,10 @@
 
 # Install directories of the external projects.
 #
-# Every external is installed to ${EXTERNAL_INSTALL_PREFIX}/<name>-<version>, like
+# Every external is installed to ${EXTERNAL_INSTALL_PREFIX}/<name>-<version>
+# (EXTERNAL_INSTALL_PREFIX = itomProject/3rdParty/<platform> by default), like
 # versioned installations on Linux (e.g. /opt/qt-6.12.0), for example
-#   Install/qt-6.12.0, Install/opencv-5.1.0, Install/boost-1.91.0
+#   3rdParty/Ubuntu2604/qt-6.12.0, 3rdParty/Win11x64/opencv-5.1.0
 # QtWebEngine is installed into the Qt directory.
 #
 # For every external <KEY> this file defines

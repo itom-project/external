@@ -27,7 +27,14 @@
 #   ${base}/Build/<platform>/<project>
 #   ${base}/Stamp/<platform>/<project>         (*-fetch projects: ${base}/Stamp/<project>)
 #   ${base}/tmp/<platform>/<project>
-#   ${base}/Install/<platform>/<name>-<version>
+#   ${EXTERNAL_INSTALL_ROOT}/<platform>/<name>-<version>
+# with ${base} = <build>/external. The installed externals are not part of a build
+# directory: EXTERNAL_INSTALL_ROOT defaults to itomProject/3rdParty, so all build
+# directories (e.g. Debug and Release) use the same externals, and prebuilt externals
+# (e.g. downloaded for Windows) can be placed there instead of building them.
+#
+# This file is also included without the superbuild (BUILD_ITOM_EXTERNAL=OFF, only
+# EXTERNAL_PLATFORM_NAME, EXTERNAL_INSTALL_ROOT and EXTERNAL_INSTALL_PREFIX are needed then).
 #
 # For cross compilation, the toolchain file defines EXTERNAL_PLATFORM_NAME. Otherwise it
 # is detected from the target system:
@@ -98,10 +105,24 @@ if(NOT EXTERNAL_PLATFORM_NAME)
     "Platform name of the external builds (directory below Build, Stamp and Install), e.g. Win11x64 or Ubuntu2604. Set by the toolchain file for cross compilation.")
   unset(_external_platform_name)
 endif()
-message(STATUS "External projects: platform ${EXTERNAL_PLATFORM_NAME}")
 
-set(EXTERNAL_SOURCE_PREFIX ${base}/Source)
-set(EXTERNAL_BUILD_PREFIX ${base}/Build/${EXTERNAL_PLATFORM_NAME})
-set(EXTERNAL_INSTALL_PREFIX ${base}/Install/${EXTERNAL_PLATFORM_NAME})
-set(EXTERNAL_STAMP_PREFIX ${base}/Stamp/${EXTERNAL_PLATFORM_NAME})
-set(EXTERNAL_TMP_PREFIX ${base}/tmp/${EXTERNAL_PLATFORM_NAME})
+# itomProject/3rdParty (this file is itomProject/external/cmake/external_prefix.cmake)
+get_filename_component(_external_default_install_root "${CMAKE_CURRENT_LIST_DIR}/../../3rdParty" ABSOLUTE)
+set(EXTERNAL_INSTALL_ROOT "${_external_default_install_root}" CACHE PATH
+  "Root directory of the installed (built or downloaded) externals; they are installed to <root>/<platform>/<name>-<version>.")
+unset(_external_default_install_root)
+set(EXTERNAL_INSTALL_PREFIX ${EXTERNAL_INSTALL_ROOT}/${EXTERNAL_PLATFORM_NAME})
+
+get_property(_external_prefix_reported GLOBAL PROPERTY EXTERNAL_PREFIX_REPORTED)
+if(NOT _external_prefix_reported)
+  message(STATUS "External projects: platform ${EXTERNAL_PLATFORM_NAME}, installed in ${EXTERNAL_INSTALL_PREFIX}")
+  set_property(GLOBAL PROPERTY EXTERNAL_PREFIX_REPORTED TRUE)
+endif()
+unset(_external_prefix_reported)
+
+if(DEFINED base)
+  set(EXTERNAL_SOURCE_PREFIX ${base}/Source)
+  set(EXTERNAL_BUILD_PREFIX ${base}/Build/${EXTERNAL_PLATFORM_NAME})
+  set(EXTERNAL_STAMP_PREFIX ${base}/Stamp/${EXTERNAL_PLATFORM_NAME})
+  set(EXTERNAL_TMP_PREFIX ${base}/tmp/${EXTERNAL_PLATFORM_NAME})
+endif()

@@ -8,20 +8,33 @@ In order to learn more about **itom**, see the official homepage [itom.bitbucket
 
 This repository contains the CMake superbuild of the external dependencies of the
 **itom-project**. Every external is downloaded, built and installed to
-`<build>/external/Install/<platform>/<name>-<version>` (e.g.
-`Install/Win11x64/qt-6.12.0`, `Install/Ubuntu2604/opencv-5.1.0`; QtWebEngine is
+`itomProject/3rdParty/<platform>/<name>-<version>` (e.g.
+`3rdParty/Win11x64/qt-6.12.0`, `3rdParty/Ubuntu2604/opencv-5.1.0`; QtWebEngine is
 installed into the Qt directory), unless it is already installed there. The versions
 are defined in `cmake/external_versions.cmake`.
+
+The installed externals do not belong to a build directory: all build directories
+(e.g. Debug and Release) use the same `3rdParty` directory, and prebuilt externals
+(e.g. downloaded binaries for Windows) can be placed there instead of building them
+(`BUILD_ITOM_EXTERNAL=OFF`). On Linux, the libraries find each other relative to
+their own location (`$ORIGIN`), so the directory can be moved.
 
 Downloads and sources are shared between platforms, build and install directories are
 separated per platform (in preparation for cross compilation):
 
+    itomProject/3rdParty/                    EXTERNAL_INSTALL_ROOT
+        <platform>/<name>-<version>
     <build>/external/
         Download/<project>                   shared
         Source/<name>                        shared
         Build/<platform>/<project>
         Stamp/<platform>/<project>
-        Install/<platform>/<name>-<version>
+
+With `ENABLE_ITOM_EXTERNAL=ON`, itom, plugins and designer plugins find the packages
+of the externals (Qt, OpenCV, PCL, VTK, Boost, Eigen, FLANN, Qhull, Python, ...) only
+in `3rdParty/<platform>` (`EXTERNAL_FIND_ONLY_INSTALLED`, see
+`cmake/external_use_installed.cmake`); the configuration fails if one of them is
+found elsewhere. System libraries (e.g. OpenGL, X11) are still found in the system.
 
 The platform name `EXTERNAL_PLATFORM_NAME` is detected from the target system
 (Windows: `Win<10|11><arch>`, e.g. `Win11x64`; Linux: `<ID><VERSION_ID>` from
@@ -77,10 +90,10 @@ this repository as submodule `external`).
 
 The build works the same way on all platforms:
 
-    cmake -S itomProject -B build/itomProject \
+    cmake -S itomProject -B itomProject/build \
           -DENABLE_ITOM_EXTERNAL=ON -DBUILD_ITOM_EXTERNAL=ON
-    cmake --build build/itomProject --config Release --parallel 1
-    cmake -S itomProject -B build/itomProject     # externals are found now
+    cmake --build itomProject/build --config Release --parallel 1
+    cmake -S itomProject -B itomProject/build     # externals are found now
 
 Every external project uses `EXTERNAL_PARALLEL_JOBS` jobs itself, therefore the top level
 build runs them one after another (`--parallel 1`). As long as an external is missing,
@@ -99,8 +112,10 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 | `EXTERNAL_FORCE_BUILD`         | `OFF`           | build and install every external again on each build (only for development of the externals) |
 | `EXTERNAL_REGISTER_LD_PATHS`   | `OFF`           | Linux: register the library directories in `/etc/ld.so.conf.d` (calls sudo) |
 | `EXTERNAL_MSYS2_ROOT`          | `C:/msys64`     | Windows: MSYS2 installation that is hidden from all builds, if installed |
-| `EXTERNAL_PLATFORM_NAME`       | detected        | platform directory below `Build`, `Stamp` and `Install` (e.g. `Win11x64`, `Ubuntu2604`); set by the toolchain file for cross compilation |
-| `EXTERNAL_CLEAN_BUILD`         | `1`             | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after its installation; `3` also delete `Source/<name>` (only `Install` is kept) |
+| `EXTERNAL_PLATFORM_NAME`       | detected        | platform directory below `Build`, `Stamp` and `3rdParty` (e.g. `Win11x64`, `Ubuntu2604`); set by the toolchain file for cross compilation |
+| `EXTERNAL_INSTALL_ROOT`        | `itomProject/3rdParty` | root directory of the installed (built or downloaded) externals |
+| `EXTERNAL_FIND_ONLY_INSTALLED` | `ON`            | find the packages of the externals only in `EXTERNAL_INSTALL_ROOT/<platform>` |
+| `EXTERNAL_CLEAN_BUILD`         | `1`             | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after its installation; `3` also delete `Source/<name>` (only the installation in `3rdParty` is kept) |
 
 #### Memory ####
 
@@ -163,9 +178,9 @@ Please be aware that MSYS2 is not required. It's installation may lead to proble
 
 #### Configure ####
 
-    cmake -S itomProject -B build/itomProject -G "Visual Studio 18 2026" -A x64 ^
+    cmake -S itomProject -B itomProject/build -G "Visual Studio 18 2026" -A x64 ^
           -DENABLE_ITOM_EXTERNAL=ON -DBUILD_ITOM_EXTERNAL=ON
-    cmake --build build/itomProject --config Release --parallel 1
+    cmake --build itomProject/build --config Release --parallel 1
 
 #### Build systems and compilers ####
 
@@ -219,7 +234,8 @@ result:
     cd itomProject
     external/script/build_externals_ubuntu.sh --install-deps
 
-Default build directory is `../build/itomProject` (next to the itomProject sources).
+Default build directory is `build` inside the itomProject sources (`itomProject/build`, ignored by git;
+the default build directory of the CMake extension of VS Code if itomProject is opened as folder).
 Important options (see `--help` for all):
 
 | Option              | Meaning                                                              |

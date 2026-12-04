@@ -84,8 +84,16 @@ macro(compile_python)
     set(EXTERNAL_PYTHON_EXECUTABLE ${PYTHON_INSTALL_DIR}/python.exe)
   else()
     # CPython is an autotools project: configure + make (out-of-tree in BINARY_DIR)
+    # --enable-shared: itom embeds Python. With the static libpython3.x.a, the Python
+    # symbols are not exported by qitom, so extension modules (lib-dynload/_datetime,
+    # numpy, ...) cannot be loaded ("failed to import the Python datetime C-API").
+    # The rpath lets python3 find libpython3.x.so; the relocate step makes it
+    # relative ($ORIGIN/../lib). LDFLAGS_NODIST (instead of LDFLAGS) is only used to
+    # build Python itself and is not stored in sysconfig, so extension modules built
+    # later (e.g. by pip) do not get the absolute rpath.
     set(Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/configure
-      --prefix=${PYTHON_INSTALL_DIR} --enable-optimizations)
+      --prefix=${PYTHON_INSTALL_DIR} --enable-optimizations --enable-shared
+      LDFLAGS_NODIST=-Wl,-rpath,${PYTHON_INSTALL_DIR}/lib)
     set(Python_Build_Command ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS})
     set(Python_Install_Command ${EXTERNAL_MAKE_EXECUTABLE} install)
     set(EXTERNAL_PYTHON_EXECUTABLE ${PYTHON_INSTALL_DIR}/bin/python3)
@@ -109,6 +117,21 @@ macro(compile_python)
     BUILD_COMMAND ${Python_Build_Command}
     INSTALL_COMMAND ${Python_Install_Command}
   )
+
+  if(NOT WIN32)
+    # --enable-optimizations (PGO): CPython keeps the profile data (*.gcda) and its
+    # profile-run-stamp across builds and reuses them. After a new configure (e.g. a
+    # moved build directory or changed sources), GCC rejects the stale profile with
+    # -Werror=coverage-mismatch. Remove it whenever the configure step runs, so the
+    # build step records a new profile.
+    ExternalProject_Add_Step(${proj} profile-removal
+      COMMAND ${EXTERNAL_MAKE_EXECUTABLE} profile-removal
+      WORKING_DIRECTORY <BINARY_DIR>
+      DEPENDEES configure
+      DEPENDERS build
+      USES_TERMINAL 1
+    )
+  endif()
 
   # pip packages: the requirements file is only rewritten if the list changed
   # (file(CONFIGURE)), so the pip step only runs again after a change.

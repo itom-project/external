@@ -61,6 +61,9 @@ macro(compile_eigen)
       -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_EIGEN}
       -DBUILD_TESTING:BOOL=OFF
       -DEIGEN_BUILD_DOC:BOOL=OFF
+      # Eigen calls export(PACKAGE Eigen3) (policy CMP0090 OLD), which registers this build
+      # tree in ~/.cmake/packages. Other itom build directories would then find Eigen there.
+      -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY:BOOL=ON
   )
 
   external_add_cleanup_step(${proj})

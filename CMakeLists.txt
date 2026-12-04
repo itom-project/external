@@ -21,9 +21,9 @@
 # itomProject adds this directory with
 #   add_subdirectory(external ${CMAKE_BINARY_DIR}/external/projects)
 # so that the generated projects of the external targets (*-fetch, *-host) are not
-# placed in the top level build directory. The externals themselves are downloaded,
-# built and installed below ${CMAKE_BINARY_DIR}/external (Source, Build, Install,
-# Stamp), independent of this binary directory.
+# placed in the top level build directory. The externals themselves are downloaded and
+# built below ${CMAKE_BINARY_DIR}/external (Source, Build, Stamp), independent of this
+# binary directory, and installed to EXTERNAL_INSTALL_ROOT (itomProject/3rdParty).
 
 include("${CMAKE_CURRENT_LIST_DIR}/external_setup.cmake")
 
@@ -36,3 +36,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/external_setup.cmake")
 set(EXTERNAL_FLAG_BUILD_COMPLETE ${EXTERNAL_FLAG_BUILD_COMPLETE} PARENT_SCOPE)
 set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} PARENT_SCOPE)
 set(EXTERNAL_QT_FOUND ${Qt6_FOUND} PARENT_SCOPE)
+
+# itomProject includes external_use_installed.cmake in its own scope afterwards: it
+# restricts the search of itom, plugins and designer plugins to the installed
+# externals and sets Python_ROOT_DIR, Qt_Prefix_DIR, ... (also without this superbuild).

@@ -16,7 +16,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"   # itomProject root
-BUILD_DIR="$(dirname "${SOURCE_DIR}")/build/itomProject"
+BUILD_DIR="${SOURCE_DIR}/build"
 BUILD_TYPE="Release"
 JOBS="$(nproc)"
 INSTALL_DEPS=0
@@ -181,6 +181,6 @@ if grep -qE '^-- .*v[0-9.]+: no$' "${LOG_DIR}/verify.log"; then
 fi
 
 echo
-echo "All externals are built and installed in ${BUILD_DIR}/external/Install."
+echo "All externals are built and installed in ${SOURCE_DIR}/3rdParty."
 echo "Before running itom, add their libraries to the library path:"
 echo "  source ${BUILD_DIR}/external/itom_external_env.sh"

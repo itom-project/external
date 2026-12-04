@@ -88,27 +88,10 @@ include(external_macros)
 
 set(FFMPEG_ROOT ${EXTERNAL_INSTALL_DIR_FFMPEG})
 
-# Prepend the install trees of the external projects, but keep any user given
-# CMAKE_PREFIX_PATH (e.g. an existing Qt installation) as a fallback.
-set(CMAKE_PREFIX_PATH
-    ${EXTERNAL_INSTALL_DIR_FFMPEG}
-    ${EXTERNAL_INSTALL_DIR_FFMPEG}/lib/pkgconfig
-    ${EXTERNAL_INSTALL_DIR_GSTREAMER}
-    ${EXTERNAL_INSTALL_DIR_GSTREAMER}/lib/pkgconfig
-    ${EXTERNAL_INSTALL_DIR_OPENCV}
-    ${EXTERNAL_INSTALL_DIR_QT}
-    ${EXTERNAL_INSTALL_DIR_QT}/lib/cmake/Qt6
-    ${EXTERNAL_INSTALL_DIR_VTK}/lib/cmake
-    ${EXTERNAL_INSTALL_DIR_PCL}
-    ${EXTERNAL_INSTALL_DIR_BOOST}
-    ${EXTERNAL_INSTALL_DIR_FLANN}
-    ${EXTERNAL_INSTALL_DIR_EIGEN}
-    ${EXTERNAL_INSTALL_DIR_GLEW}
-    ${EXTERNAL_INSTALL_DIR_GLIB}
-    ${EXTERNAL_INSTALL_DIR_QHULL}
-    ${EXTERNAL_INSTALL_DIR_LIBUSB}
-    ${CMAKE_PREFIX_PATH}
-    )
+# Search the externals only in their install directories (3rdParty/<platform>): the
+# checks below must not accept e.g. a system OpenCV or PCL as installed external.
+# (Also sets CMAKE_PREFIX_PATH; see external_use_installed.cmake.)
+include(external_use_installed)
 
 message(STATUS "External Dependecies Found:")
 message(STATUS "--------------------------- \n")
@@ -117,6 +100,11 @@ message(STATUS "--------------------------- \n")
 # EXTERNAL_PYTHON_PIP_PACKAGES, e.g. html5lib) is also used to build Qt/QtWebEngine.
 fetch_python()
 compile_python()
+# itom must not be configured before the external Python is installed (otherwise it
+# would not find Python, or with EXTERNAL_FIND_ONLY_INSTALLED=OFF another one).
+if(NOT EXISTS "${EXTERNAL_PYTHON_EXECUTABLE}")
+    set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+endif()
 
 # QtWebEngine (help viewer, plotlyPlot designer plugin) is always built. Require it
 # here as well, so that a Qt without it is rebuilt instead of accepted.

@@ -23,7 +23,8 @@
 # Runtime library search path handling
 #
 # add_to_env() collects the library directory of an external project. At the end of
-# external_setup.cmake, external_write_env_script() writes all collected directories to
+# external_setup.cmake, external_write_env_script() writes these and the library
+# directories of all installed externals (Install/<platform>/<name>-<version>) to
 #   <build>/external/itom_external_env.sh   (Linux/macOS: source it before running itom)
 #   <build>/external/itom_external_env.bat  (Windows: call it to extend PATH)
 #
@@ -42,8 +43,56 @@ macro(add_to_env proj_lib_path)
   endif()
 endmacro()
 
+# The env script contains the library directories (Windows: DLL directories) of all
+# externals that are installed below ${EXTERNAL_INSTALL_PREFIX}, not only of the ones
+# built in this configure run (projects that are already found are not added via
+# add_to_env), plus the directories collected by add_to_env for externals that are
+# not installed yet. Plugin directories (e.g. Qt plugins, gstreamer-1.0) are not
+# included: their libraries are loaded by their host library.
 function(external_write_env_script)
+  if(WIN32)
+    # <pkg>/*.dll (Python), <pkg>/bin, <pkg>/lib (Boost), <pkg>/x64/vcNN/bin (OpenCV),
+    # <pkg>/bin/<platform> (GenICam), as for itom.bat in itom/Qitom/CMakeLists.txt
+    file(GLOB _libs
+      "${EXTERNAL_INSTALL_PREFIX}/*/*.dll"
+      "${EXTERNAL_INSTALL_PREFIX}/*/bin/*.dll"
+      "${EXTERNAL_INSTALL_PREFIX}/*/lib/*.dll"
+      "${EXTERNAL_INSTALL_PREFIX}/*/x64/*/bin/*.dll"
+      "${EXTERNAL_INSTALL_PREFIX}/*/bin/*/*.dll")
+  elseif(APPLE)
+    file(GLOB _libs
+      "${EXTERNAL_INSTALL_PREFIX}/*/lib/*.dylib"
+      "${EXTERNAL_INSTALL_PREFIX}/*/bin/*/*.dylib")
+  else()
+    # <pkg>/lib, <pkg>/lib64, <pkg>/lib/<multiarch> (meson, e.g. x86_64-linux-gnu),
+    # <pkg>/bin/<platform> (GenICam)
+    file(GLOB _libs
+      "${EXTERNAL_INSTALL_PREFIX}/*/lib/*.so*"
+      "${EXTERNAL_INSTALL_PREFIX}/*/lib64/*.so*"
+      "${EXTERNAL_INSTALL_PREFIX}/*/lib/*-linux-*/*.so*"
+      "${EXTERNAL_INSTALL_PREFIX}/*/bin/*/*.so*")
+  endif()
+  set(_installed_dirs "")
+  foreach(_lib IN LISTS _libs)
+    get_filename_component(_dir "${_lib}" DIRECTORY)
+    # vcpkg is only used to build FLANN (its lz4.dll is copied into FLANN's installation)
+    if(NOT _dir MATCHES "/vcpkg-[^/]*/")
+      list(APPEND _installed_dirs "${_dir}")
+    endif()
+  endforeach()
+  list(SORT _installed_dirs)
+
   get_property(_lib_dirs GLOBAL PROPERTY EXTERNAL_LIBRARY_DIRS)
+  if(WIN32)
+    # add_to_env collects <pkg>/lib, the DLLs are in <pkg>/bin
+    set(_collected "")
+    foreach(_dir IN LISTS _lib_dirs)
+      get_filename_component(_parent "${_dir}" DIRECTORY)
+      list(APPEND _collected "${_parent}/bin")
+    endforeach()
+    set(_lib_dirs ${_collected})
+  endif()
+  set(_lib_dirs ${_installed_dirs} ${_lib_dirs})
   if(NOT _lib_dirs)
     return()
   endif()
@@ -51,8 +100,7 @@ function(external_write_env_script)
   if(WIN32)
     set(_bin_dirs "")
     foreach(_dir IN LISTS _lib_dirs)
-      get_filename_component(_parent "${_dir}" DIRECTORY)
-      file(TO_NATIVE_PATH "${_parent}/bin" _native)
+      file(TO_NATIVE_PATH "${_dir}" _native)
       list(APPEND _bin_dirs "${_native}")
     endforeach()
     list(JOIN _bin_dirs ";" _joined)
@@ -79,8 +127,8 @@ endfunction()
 # EXTERNAL_CLEAN_BUILD: reduce the disk space of the external build.
 #   1: Source, Build and Install directories are kept (default)
 #   2: Source and Install are kept; Build/<project> is deleted as soon as the project
-#      is built and installed (projects that build inside their source directory,
-#      e.g. Boost, keep their build files)
+#      is built and installed (projects that build inside their source directory
+#      keep their build files)
 #   3: only Install is kept; Build/<project> and Source/<name> are deleted as soon as
 #      the project is built and installed
 # The stamps (Stamp/<project>) are kept, so finished projects are not built again.
@@ -92,13 +140,43 @@ if(NOT EXTERNAL_CLEAN_BUILD MATCHES "^[123]$")
   message(FATAL_ERROR "EXTERNAL_CLEAN_BUILD must be 1, 2 or 3, got '${EXTERNAL_CLEAN_BUILD}'.")
 endif()
 
+# external_add_relocate_step(<proj> [<step> ...])
+#
+# Linux/macOS: adds the step 'relocate' to the external project <proj>. After the
+# install step and the given additional steps, absolute paths into
+# ${EXTERNAL_INSTALL_PREFIX} are made relative (see script/external_relocate_install.cmake):
+# the RUNPATH of the installed ELF files ($ORIGIN) and pkg-config files (${pcfiledir}).
+# Without it, e.g. OpenCV and PCL keep absolute paths to their dependencies, and
+# FFmpeg's pkg-config files their install prefix: the installation (3rdParty) could
+# then not be moved or downloaded.
+function(external_add_relocate_step proj)
+  if(WIN32 OR CMAKE_VERSION VERSION_LESS 3.21)
+    return()
+  endif()
+  ExternalProject_Get_Property(${proj} INSTALL_DIR)
+  string(FIND "${INSTALL_DIR}/" "${EXTERNAL_INSTALL_PREFIX}/" _pos)
+  if(NOT _pos EQUAL 0)
+    return()
+  endif()
+  ExternalProject_Add_Step(${proj} relocate
+    COMMAND ${CMAKE_COMMAND} -DINSTALL_DIR=${INSTALL_DIR}
+      -DINSTALL_PREFIX=${EXTERNAL_INSTALL_PREFIX}
+      -P ${EXTERNAL_ROOT_DIR}/script/external_relocate_install.cmake
+    COMMENT "Making the installation of '${proj}' relocatable"
+    DEPENDEES install ${ARGN}
+  )
+endfunction()
+
 # external_add_cleanup_step(<proj> [<step> ...])
 #
 # Adds the step 'cleanup' to the external project <proj>, which deletes its build
 # directory (EXTERNAL_CLEAN_BUILD >= 2) and source directory (EXTERNAL_CLEAN_BUILD 3)
 # after the install step and after the given additional steps of the project (e.g.
 # install-debug), i.e. after the project is completely built and installed.
+# Every external project calls it, therefore it adds the step 'relocate'
+# (external_add_relocate_step) as well.
 function(external_add_cleanup_step proj)
+  external_add_relocate_step(${proj} ${ARGN})
   if(EXTERNAL_CLEAN_BUILD LESS 2)
     return()
   endif()
