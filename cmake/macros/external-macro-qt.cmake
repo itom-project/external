@@ -40,6 +40,7 @@ macro(fetch_qt)
     GIT_TAG v${EXTERNAL_VERSION_QT}
     GIT_SUBMODULES ""
     GIT_SHALLOW TRUE
+    GIT_CONFIG ${EXTERNAL_GIT_CONFIG}
     GIT_PROGRESS TRUE
     PATCH_COMMAND ${GIT_EXECUTABLE} -C ${EXTERNAL_SOURCE_PREFIX}/qt
       submodule update --init --recursive --depth 1 --progress ${EXTERNAL_QT_MODULES}
@@ -189,6 +190,7 @@ macro(compile_qt)
       GIT_TAG v${EXTERNAL_VERSION_QTWEBENGINE}
       GIT_SUBMODULES ""
       GIT_SHALLOW TRUE
+      GIT_CONFIG ${EXTERNAL_GIT_CONFIG}
       GIT_PROGRESS TRUE
       PATCH_COMMAND ${GIT_EXECUTABLE} -C ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
         submodule update --init --recursive --depth 1 --progress src/3rdparty

@@ -218,6 +218,14 @@ macro(force_build proj)
   endif()
 endmacro()
 
+# Git options of all Git checkouts of the externals (ExternalProject_Add(... GIT_CONFIG)).
+# They are stored in the config of every checkout, so they also apply to submodules and
+# later Git calls (e.g. patch steps) there.
+# core.longpaths: some sources (e.g. Boost tests, Chromium of QtWebEngine) contain paths
+# longer than 260 characters, which Git for Windows cannot check out without it
+# ("Filename too long"). This does not need the Windows LongPathsEnabled setting.
+set(EXTERNAL_GIT_CONFIG core.longpaths=true)
+
 macro(get_toolchain_file tag)
   string(REPLACE "-" "_" tag_with_underscore ${tag})
   set(toolchain_file ${toolchain_${tag_with_underscore}})

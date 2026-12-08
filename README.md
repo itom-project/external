@@ -176,6 +176,11 @@ Optionally, Visual Studio Code as editor:
 
 Please be aware that MSYS2 is not required. It's installation may lead to problems in the build process, in particualr if MSYS2 is listed in the system. (see footnote ¹ below).
 
+Long paths: some sources (e.g. Boost tests, Chromium of QtWebEngine) contain paths longer
+than 260 characters. All Git checkouts of the externals are therefore cloned with
+`core.longpaths=true` (`EXTERNAL_GIT_CONFIG` in `cmake/external_macros.cmake`), so neither
+a global Git setting nor the Windows `LongPathsEnabled` setting is required for the checkout.
+
 #### Configure ####
 
     cmake -S itomProject -B itomProject/build -G "Visual Studio 18 2026" -A x64 ^
