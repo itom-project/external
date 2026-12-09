@@ -22,6 +22,9 @@ JOBS="$(nproc)"
 INSTALL_DEPS=0
 CHECK_ONLY=0
 GENERATOR=""
+TARGET=""
+PLATFORM=""
+ALLOW_ROOT=0
 
 # ---------------------------------------------------------------------------------------
 # Required Ubuntu packages (keep in sync with external/README.md)
@@ -56,8 +59,16 @@ Options:
                          QtWebEngine needs about 2-4 GB RAM per job, so choose a lower value
                          on machines with little memory, e.g. RAM in GB / 4.
   -G, --generator NAME   CMake generator (default: CMake's default, e.g. "Unix Makefiles")
+      --target NAME      only build this target and its dependencies (e.g. qt-host or
+                         qtwebengine-host), without the final verification. Used to split
+                         the build into several steps (CI); externals that are already
+                         installed in 3rdParty/<platform> are not built again.
+      --platform NAME    EXTERNAL_PLATFORM_NAME (default: detected, e.g. Ubuntu2604 or
+                         Debian13arm64), e.g. JetPack7arm64
       --install-deps     install missing Ubuntu packages with 'sudo apt install'
       --check-deps       only check the required Ubuntu packages and exit
+      --allow-root       allow running as root, e.g. in a container (apt-get is called
+                         without sudo then)
   -h, --help             show this help
 EOF
 }
@@ -78,6 +89,9 @@ while [[ $# -gt 0 ]]; do
         -t|--build-type) BUILD_TYPE="$2"; shift 2 ;;
         -j|--jobs) JOBS="$2"; shift 2 ;;
         -G|--generator) GENERATOR="$2"; shift 2 ;;
+        --target) TARGET="$2"; shift 2 ;;
+        --platform) PLATFORM="$2"; shift 2 ;;
+        --allow-root) ALLOW_ROOT=1; shift ;;
         --install-deps) INSTALL_DEPS=1; shift ;;
         --check-deps) CHECK_ONLY=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -85,7 +99,11 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-[[ ${EUID} -ne 0 ]] || die "do not run this script as root (or with sudo); it calls sudo only \
+SUDO=sudo
+if [[ ${EUID} -eq 0 && ${ALLOW_ROOT} -eq 1 ]]; then
+    SUDO=""
+fi
+[[ ${EUID} -ne 0 || ${ALLOW_ROOT} -eq 1 ]] || die "do not run this script as root (or with sudo); it calls sudo only \
 for 'apt-get install' (--install-deps). A root-owned build directory can be fixed with
   sudo chown -R \$(id -un):\$(id -gn) <build directory>"
 is_positive_int "${JOBS}" || die "--jobs must be a positive integer, got '${JOBS}'"
@@ -113,8 +131,8 @@ if [[ ${#MISSING[@]} -gt 0 ]]; then
     echo "Missing Ubuntu packages (${#MISSING[@]}):"
     printf '  %s\n' "${MISSING[@]}"
     if [[ ${INSTALL_DEPS} -eq 1 && ${CHECK_ONLY} -eq 0 ]]; then
-        sudo apt-get update
-        sudo apt-get install -y "${MISSING[@]}"
+        ${SUDO} apt-get update
+        ${SUDO} apt-get install -y "${MISSING[@]}"
     else
         echo
         echo "Install them with:"
@@ -144,6 +162,9 @@ CMAKE_ARGS=(
 if [[ -n "${GENERATOR}" ]]; then
     CMAKE_ARGS+=(-G "${GENERATOR}")
 fi
+if [[ -n "${PLATFORM}" ]]; then
+    CMAKE_ARGS+=(-DEXTERNAL_PLATFORM_NAME="${PLATFORM}")
+fi
 
 mkdir -p "${BUILD_DIR}"
 LOG_DIR="${BUILD_DIR}/external-logs"
@@ -161,10 +182,19 @@ cmake "${CMAKE_ARGS[@]}" 2>&1 | tee "${LOG_DIR}/configure.log"
 # otherwise e.g. Qt and VTK would compile at the same time with all cores each.
 echo
 echo "=== Building externals (log: ${LOG_DIR}/build.log)"
+BUILD_ARGS=(--build "${BUILD_DIR}" --config "${BUILD_TYPE}" --parallel 1)
+if [[ -n "${TARGET}" ]]; then
+    BUILD_ARGS+=(--target "${TARGET}")
+fi
 START=$(date +%s)
-cmake --build "${BUILD_DIR}" --config "${BUILD_TYPE}" --parallel 1 2>&1 | tee "${LOG_DIR}/build.log"
+cmake "${BUILD_ARGS[@]}" 2>&1 | tee "${LOG_DIR}/build.log"
 END=$(date +%s)
 echo "Build time: $(( (END - START) / 3600 ))h $(( (END - START) % 3600 / 60 ))min"
+
+if [[ -n "${TARGET}" ]]; then
+    echo "Target ${TARGET} is built (the other externals are not verified)."
+    exit 0
+fi
 
 # ---------------------------------------------------------------------------------------
 # 4. Configure again: all externals must be found now

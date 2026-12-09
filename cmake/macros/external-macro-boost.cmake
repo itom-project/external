@@ -193,6 +193,13 @@ macro(compile_boost)
     list(REMOVE_DUPLICATES BOOST_BUILD_COMPONENTS)
     list(JOIN BOOST_BUILD_COMPONENTS "," BOOST_BUILD_LIBRARIES)
 
+    # ARM (e.g. Raspberry Pi, Jetson): without architecture=arm, b2 passes -m64 for
+    # address-model=64, which aarch64 compilers do not know
+    set(BOOST_ARCH_ARGS "")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|AARCH64|ARM64)$")
+      set(BOOST_ARCH_ARGS "architecture=arm")
+    endif()
+
     set(BOOST_CONFIG_ARGS
       "--with-toolset=${BOOST_TOOLSET}"
       "--prefix=${EXTERNAL_INSTALL_DIR_BOOST}")
@@ -204,6 +211,7 @@ macro(compile_boost)
       "install"
       "--prefix=${EXTERNAL_INSTALL_DIR_BOOST}"
       "toolset=${BOOST_TOOLSET}"
+      ${BOOST_ARCH_ARGS}
       "address-model=64"
       "threading=multi"
       "link=shared"

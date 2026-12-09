@@ -107,9 +107,18 @@ if(NOT EXISTS "${EXTERNAL_PYTHON_EXECUTABLE}")
 endif()
 
 # QtWebEngine (help viewer, plotlyPlot designer plugin) is always built. Require it
-# here as well, so that a Qt without it is rebuilt instead of accepted.
-list(APPEND EXTERNAL_QT_FIND_COMPONENTS WebEngineWidgets)
+# here as well, so that a Qt without it is not accepted. If QtWebEngine is a separate
+# project (Qt >= 6.12) and only QtWebEngine is missing, only qtwebengine-host is built
+# (EXTERNAL_QT_WEBENGINE_ONLY), e.g. if the build of Qt is split into several steps.
 find_package(Qt6 ${EXTERNAL_VERSION_QT} COMPONENTS ${EXTERNAL_QT_FIND_COMPONENTS} QUIET)
+set(EXTERNAL_QT_WEBENGINE_ONLY OFF)
+if(Qt6_FOUND)
+    find_package(Qt6 ${EXTERNAL_VERSION_QT} COMPONENTS WebEngineWidgets QUIET)
+    if(NOT Qt6_FOUND AND EXTERNAL_QT_SEPARATE_WEBENGINE)
+        set(EXTERNAL_QT_WEBENGINE_ONLY ON)
+    endif()
+endif()
+list(APPEND EXTERNAL_QT_FIND_COMPONENTS WebEngineWidgets)
 # Qt is processed right after Python: if Qt is built, all other external projects are
 # only built after Qt including QtWebEngine is completely built and installed (see the
 # end of this file; only the downloads and Python may run before). This builds the long running Qt/QtWebEngine
@@ -117,9 +126,13 @@ find_package(Qt6 ${EXTERNAL_VERSION_QT} COMPONENTS ${EXTERNAL_QT_FIND_COMPONENTS
 # nothing else is built if Qt fails.
 set(EXTERNAL_DEPENDENCY_AFTER_QT "")
 if(NOT Qt6_FOUND)
-    message(STATUS "Qt v${EXTERNAL_VERSION_QT}: no")
     set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
-    fetch_qt()
+    if(EXTERNAL_QT_WEBENGINE_ONLY)
+        message(STATUS "Qt v${EXTERNAL_VERSION_QT}: yes, QtWebEngine v${EXTERNAL_VERSION_QTWEBENGINE}: no")
+    else()
+        message(STATUS "Qt v${EXTERNAL_VERSION_QT}: no")
+        fetch_qt()
+    endif()
     compile_qt()
     set(EXTERNAL_DEPENDENCY_AFTER_QT ${EXTERNAL_QT_DONE_TARGET})
     set(EXTERNAL_DEPENDEDCY_VTK ${EXTERNAL_DEPENDEDCY_VTK} ${EXTERNAL_DEPENDENCY_AFTER_QT})

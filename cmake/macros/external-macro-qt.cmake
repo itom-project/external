@@ -132,6 +132,9 @@ macro(compile_qt)
   endif()
   # Qt6 configure expects a comma separated list without blanks
   list(JOIN EXTERNAL_QT_MODULES "," EXTERNAL_QT_MODULES_JOINED)
+  # EXTERNAL_QT_WEBENGINE_ONLY (see external_setup.cmake): Qt is already installed,
+  # only QtWebEngine is built
+  if(NOT EXTERNAL_QT_WEBENGINE_ONLY)
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_QT}
@@ -162,6 +165,7 @@ macro(compile_qt)
   )
 
   external_add_cleanup_step(${proj})
+  endif()
   add_to_env(${EXTERNAL_INSTALL_NAME_QT}/lib)
 
   # Target that marks "Qt is completely built and installed" (including
@@ -207,6 +211,12 @@ macro(compile_qt)
     else()
       set(QT_CONFIGURE_MODULE ${EXTERNAL_INSTALL_DIR_QT}/bin/qt-configure-module)
     endif()
+    set(QT_WEBENGINE_DEPENDS qtwebengine-fetch)
+    if(TARGET ${proj})
+      list(APPEND QT_WEBENGINE_DEPENDS ${proj})
+    elseif(TARGET python-host)
+      list(APPEND QT_WEBENGINE_DEPENDS python-host)
+    endif()
     ExternalProject_Add(
       qtwebengine-host
       INSTALL_DIR ${EXTERNAL_INSTALL_DIR_QT}
@@ -220,7 +230,7 @@ macro(compile_qt)
       SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
       BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
       DOWNLOAD_COMMAND ""
-      DEPENDS qtwebengine-fetch ${proj}
+      DEPENDS ${QT_WEBENGINE_DEPENDS}
       LIST_SEPARATOR |
       # QT_GENERATE_SBOM=OFF: no SBOM (software bill of materials) files; they are not
       # needed and would require the Python package spdx-tools (warning otherwise).
