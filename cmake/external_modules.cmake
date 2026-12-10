@@ -30,6 +30,7 @@ list(JOIN EXTERNAL_FFMEPG_FIND_COMPONENTS ", " EXTERNAL_FFMEPG_MODULES)
 #   qtsvg          Svg
 #   qttools        UiTools Designer Help LinguistTools
 #   qttranslations Qt's own translations (requires qttools)
+#   qtserialport   SerialPort (private plugin plotterItom)
 #   qtwebengine    WebEngineWidgets (itom help viewer, plotlyPlot designer plugin),
 #                  always built. Since Qt 6.12 it is no longer
 #                  part of qt5.git and is built as separate project qtwebengine-host
@@ -43,6 +44,7 @@ set(EXTERNAL_QT_MODULES
   qtsvg
   qttools
   qttranslations
+  qtserialport
 )
 list(APPEND EXTERNAL_QT_MODULES qtshadertools qtdeclarative)
 set(EXTERNAL_QT_SEPARATE_WEBENGINE OFF)
