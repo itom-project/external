@@ -61,6 +61,7 @@ if(WIN32 AND EXTERNAL_WITH_GSTREAMER)
     set(EXTERNAL_WITH_GSTREAMER OFF)
 endif()
 option(EXTERNAL_WITH_GLEW "Find or build GLEW (OpenGL extension loader, e.g. for the dispWindow plugin)." ON)
+option(EXTERNAL_WITH_FFTW "Build FFTW (GPL, only used by plugins, e.g. FFTWfilters and WavePropagationMethods; not part of the itom packages)." ON)
 
 # MSYS2 is not needed by any external. If it is installed anyway, its MinGW-built
 # headers/libs (e.g. a pacman-installed boost/zlib) are ABI-incompatible with the
@@ -247,6 +248,24 @@ else()
     message(STATUS "GLEW: disabled (EXTERNAL_WITH_GLEW=OFF)")
 endif()
 
+# FFTW: always the installed fftw-host (double and single precision with the thread
+# functions in the libraries), never a system FFTW, whose thread functions are in
+# separate libraries.
+if(EXTERNAL_WITH_FFTW)
+    if(EXISTS "${EXTERNAL_INSTALL_DIR_FFTW}/include/fftw3.h"
+       AND EXISTS "${EXTERNAL_INSTALL_DIR_FFTW}/lib/cmake/fftw3/FFTW3Config.cmake"
+       AND EXISTS "${EXTERNAL_INSTALL_DIR_FFTW}/lib/cmake/fftw3f/FFTW3fConfig.cmake")
+        message(STATUS "FFTW v${EXTERNAL_VERSION_FFTW}: yes")
+    else()
+        message(STATUS "FFTW v${EXTERNAL_VERSION_FFTW}: no")
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        fetch_fftw()
+        compile_fftw()
+    endif()
+else()
+    message(STATUS "FFTW: disabled (EXTERNAL_WITH_FFTW=OFF)")
+endif()
+
 find_package(OpenCV ${EXTERNAL_VERSION_OPENCV} QUIET)
 # Windows: OpenCV is only complete with the Debug libraries as well (built by the
 # build-debug/install-debug steps of opencv-host, see external-macro-opencv.cmake).
@@ -350,7 +369,7 @@ if(EXTERNAL_DEPENDENCY_AFTER_QT)
     # python-host is not in this list: it is built before Qt (Qt depends on it).
     foreach(_ep IN ITEMS libusb-host genicam-host ffmpeg-host vcpkg-host
             gstreamer-host opencv-host eigen-host boost-host flann-host qhull-host
-            glew-host glib-host pcap-host)
+            glew-host fftw-host glib-host pcap-host)
         if(TARGET ${_ep})
             add_dependencies(${_ep} ${EXTERNAL_DEPENDENCY_AFTER_QT})
         endif()

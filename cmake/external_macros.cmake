@@ -297,6 +297,7 @@ include(macros/external-macro-opencv)
 
 include(macros/external-macro-qt)
 include(macros/external-macro-glew)
+include(macros/external-macro-fftw)
 include(macros/external-macro-eigen)
 include(macros/external-macro-vtk)
 include(macros/external-macro-flann)

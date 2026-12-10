@@ -45,6 +45,7 @@ PKGS_QT=(libglib2.0-dev libfontconfig1-dev libfreetype-dev libdbus-1-dev
 PKGS_WEBENGINE=(gperf nodejs python3-html5lib libnss3-dev libxshmfence-dev libxkbfile-dev
     libxcomposite-dev libxdamage-dev libxrandr-dev libxtst-dev libxss-dev libasound2-dev
     libpulse-dev libcups2-dev libpci-dev libxcb-dri3-dev libxcursor-dev)
+PKGS_FFTW=(ocaml-nox ocamlbuild ocaml-findlib libnum-ocaml-dev)
 
 usage() {
     cat <<EOF
@@ -114,7 +115,7 @@ is_positive_int "${JOBS}" || die "--jobs must be a positive integer, got '${JOBS
 # 1. Ubuntu packages
 # ---------------------------------------------------------------------------------------
 PACKAGES=("${PKGS_TOOLS[@]}" "${PKGS_FFMPEG[@]}" "${PKGS_FLANN[@]}" "${PKGS_LIBUSB[@]}"
-    "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}" "${PKGS_WEBENGINE[@]}")
+    "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}" "${PKGS_WEBENGINE[@]}" "${PKGS_FFTW[@]}")
 
 for tool in cmake git python3; do
     command -v "${tool}" >/dev/null 2>&1 || die "'${tool}' not found (e.g. sudo apt install ${tool})"

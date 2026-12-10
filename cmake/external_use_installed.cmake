@@ -84,6 +84,7 @@ set(CMAKE_PREFIX_PATH
   ${EXTERNAL_INSTALL_DIR_FLANN}
   ${EXTERNAL_INSTALL_DIR_EIGEN}
   ${EXTERNAL_INSTALL_DIR_GLEW}
+  ${EXTERNAL_INSTALL_DIR_FFTW}
   ${EXTERNAL_INSTALL_DIR_GLIB}
   ${EXTERNAL_INSTALL_DIR_QHULL}
   ${EXTERNAL_INSTALL_DIR_LIBUSB}
@@ -192,6 +193,8 @@ _external_pin(flann_DIR flann-config.cmake "${EXTERNAL_INSTALL_DIR_FLANN}/lib/cm
 _external_pin(Qhull_DIR QhullConfig.cmake "${EXTERNAL_INSTALL_DIR_QHULL}/lib/cmake/Qhull")
 # GenICam SDK layout: library/CPP/include, library/CPP/lib/<platform>, bin/<platform>
 _external_pin(GenICam_Dir library "${EXTERNAL_INSTALL_DIR_GENICAM}")
+# FFTW_DIR: root directory of FFTW for itom's FindFFTW.cmake
+_external_pin(FFTW_DIR include/fftw3.h "${EXTERNAL_INSTALL_DIR_FFTW}")
 # find modules of PCLConfig.cmake (FindFLANN, FindQhull) use these hints
 if(EXISTS "${EXTERNAL_INSTALL_DIR_FLANN}")
   set(FLANN_ROOT "${EXTERNAL_INSTALL_DIR_FLANN}")

@@ -39,6 +39,9 @@ set(EXTERNAL_REPO_QHULL https://github.com/qhull/qhull.git)
 set(EXTERNAL_REPO_BOOST https://github.com/boostorg/boost.git)
 set(EXTERNAL_REPO_VTK https://gitlab.kitware.com/vtk/vtk.git)
 set(EXTERNAL_REPO_PCL https://github.com/PointCloudLibrary/pcl.git)
+# FFTW: the git repository does not contain the generated codelets, they are generated
+# by script/fftw_generate_codelets.py (OCaml required).
+set(EXTERNAL_REPO_FFTW https://github.com/FFTW/fftw3.git)
 set(EXTERNAL_REPO_LIBUSB https://github.com/libusb/libusb-cmake.git)
 # Release Cycle of GeniCam probably related to Debian: So probably Month 04 and yearly Releases 3->2023, 4->2024 
 set(EXTERNAL_REPO_GENICAM https://www.emva.org/wp-content/uploads/GenICam_Package_${EXTERNAL_VERSION_GENICAM}.zip)
