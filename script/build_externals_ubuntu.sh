@@ -58,8 +58,8 @@ Options:
   -t, --build-type TYPE  Release or Debug (default: ${BUILD_TYPE})
   -j, --jobs N           maximum number of parallel jobs of every external build
                          (EXTERNAL_PARALLEL_JOBS, default: ${JOBS} = number of cores).
-                         QtWebEngine needs about 2-4 GB RAM per job, so choose a lower value
-                         on machines with little memory, e.g. RAM in GB / 4.
+                         Qt and QtWebEngine use fewer jobs if little RAM is available
+                         (about 2.5 / 3 GB per job, see external/README.md).
   -G, --generator NAME   CMake generator (default: CMake's default, e.g. "Unix Makefiles")
       --target NAME      only build this target and its dependencies (e.g. qt-host or
                          qtwebengine-host), without the final verification. Used to split

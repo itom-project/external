@@ -114,31 +114,33 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 
 #### CMake options ####
 
-| Option                         | Default                | Meaning                                                                                      |
-| ------------------------------ | ---------------------- | -------------------------------------------------------------------------------------------- |
-| `EXTERNAL_PARALLEL_JOBS`       | number of cores        | maximum parallel jobs of every external build (also Qt / QtWebEngine), see [Memory](#memory) |
-| `EXTERNAL_WITH_GSTREAMER`      | `ON`                   | find or build GStreamer and enable it in OpenCV (Linux only)                                 |
-| `EXTERNAL_WITH_GLEW`           | `ON`                   | find or build GLEW                                                                           |
-| `EXTERNAL_WITH_FFTW`           | `ON`                   | build FFTW (GPL, only for plugins)                                                           |
-| `EXTERNAL_UPDATE_DISCONNECTED` | `ON`                   | do not git-update the checkouts on every build; set `OFF` once after changing a version      |
-| `EXTERNAL_FORCE_BUILD`         | `OFF`                  | build and install every external again on each build (only for development of the externals) |
-| `EXTERNAL_REGISTER_LD_PATHS`   | `OFF`                  | Linux: register the library directories in `/etc/ld.so.conf.d` (calls sudo)                  |
-| `EXTERNAL_MSYS2_ROOT`          | `C:/msys64`            | Windows: MSYS2 installation that is hidden from all builds, if installed                     |
-| `EXTERNAL_PLATFORM_NAME`       | detected               | platform directory below `Build`, `Stamp` and `3rdParty` (e.g. `Win11x64`, `Ubuntu2604`);    |
-|                                |                        | set by the toolchain file for cross compilation                                              |
-| `EXTERNAL_INSTALL_ROOT`        | `itomProject/3rdParty` | root directory of the installed (built or downloaded) externals                              |
-| `EXTERNAL_FIND_ONLY_INSTALLED` | `ON`                   | find the packages of the externals only in `EXTERNAL_INSTALL_ROOT/<platform>`                |
-| `EXTERNAL_CLEAN_BUILD`         | `1`                    | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after               |
-|                                |                        | its installation; `3` also delete `Source/<name>` (only the installation in                  |
-|                                |                        | `3rdParty` is kept); `4` like `3`, and the installed files that itom does not need           |
-|                                |                        | are removed as well (step `prune`, see [Export](#export))                                    |
-| `EXTERNAL_EXPORT`              | `OFF`                  | Windows x64: remove the files of the installed externals that itom does not need;            |
-|                                |                        | target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
-| `EXTERNAL_DOWNLOAD_PREBUILT`   | `ON`                   | download the prebuilt externals of this platform instead of building them,                   |
-|                                |                        | if available and `3rdParty/<platform>` does not exist yet,                                   |
-|                                |                        | see [Prebuilt externals](#prebuilt-externals)                                                |
-| `EXTERNAL_PREBUILT_TAG`        | latest Git tag         | release whose prebuilt externals are downloaded                                              |
-|                                |                        | (`EXTERNAL_PREBUILT_URL`: `https://github.com/itom-project/external/releases/download`)      |
+| Option                               | Default                | Meaning                                                                                      |
+| ------------------------------------ | ---------------------- | -------------------------------------------------------------------------------------------- |
+| `EXTERNAL_PARALLEL_JOBS`             | number of cores        | maximum parallel jobs of every external build (also Qt / QtWebEngine), see [Memory](#memory) |
+| `EXTERNAL_QT_PARALLEL_JOBS`          | empty (RAM)            | parallel jobs of the Qt build, empty: depending on the available RAM, see [Memory](#memory)  |
+| `EXTERNAL_QTWEBENGINE_PARALLEL_JOBS` | empty (RAM)            | parallel jobs of the QtWebEngine build, empty: depending on the available RAM                |
+| `EXTERNAL_WITH_GSTREAMER`            | `ON`                   | find or build GStreamer and enable it in OpenCV (Linux only)                                 |
+| `EXTERNAL_WITH_GLEW`                 | `ON`                   | find or build GLEW                                                                           |
+| `EXTERNAL_WITH_FFTW`                 | `ON`                   | build FFTW (GPL, only for plugins)                                                           |
+| `EXTERNAL_UPDATE_DISCONNECTED`       | `ON`                   | do not git-update the checkouts on every build; set `OFF` once after changing a version      |
+| `EXTERNAL_FORCE_BUILD`               | `OFF`                  | build and install every external again on each build (only for development of the externals) |
+| `EXTERNAL_REGISTER_LD_PATHS`         | `OFF`                  | Linux: register the library directories in `/etc/ld.so.conf.d` (calls sudo)                  |
+| `EXTERNAL_MSYS2_ROOT`                | `C:/msys64`            | Windows: MSYS2 installation that is hidden from all builds, if installed                     |
+| `EXTERNAL_PLATFORM_NAME`             | detected               | platform directory below `Build`, `Stamp` and `3rdParty` (e.g. `Win11x64`, `Ubuntu2604`);    |
+|                                      |                        | set by the toolchain file for cross compilation                                              |
+| `EXTERNAL_INSTALL_ROOT`              | `itomProject/3rdParty` | root directory of the installed (built or downloaded) externals                              |
+| `EXTERNAL_FIND_ONLY_INSTALLED`       | `ON`                   | find the packages of the externals only in `EXTERNAL_INSTALL_ROOT/<platform>`                |
+| `EXTERNAL_CLEAN_BUILD`               | `1`                    | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after               |
+|                                      |                        | its installation; `3` also delete `Source/<name>` (only the installation in                  |
+|                                      |                        | `3rdParty` is kept); `4` like `3`, and the installed files that itom does not need           |
+|                                      |                        | are removed as well (step `prune`, see [Export](#export))                                    |
+| `EXTERNAL_EXPORT`                    | `OFF`                  | Windows x64: remove the files of the installed externals that itom does not need;            |
+|                                      |                        | target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
+| `EXTERNAL_DOWNLOAD_PREBUILT`         | `ON`                   | download the prebuilt externals of this platform instead of building them,                   |
+|                                      |                        | if available and `3rdParty/<platform>` does not exist yet,                                   |
+|                                      |                        | see [Prebuilt externals](#prebuilt-externals)                                                |
+| `EXTERNAL_PREBUILT_TAG`              | latest Git tag         | release whose prebuilt externals are downloaded                                              |
+|                                      |                        | (`EXTERNAL_PREBUILT_URL`: `https://github.com/itom-project/external/releases/download`)      |
 
 #### Export ####
 
@@ -202,10 +204,22 @@ another version.
 #### Memory ####
 
 QtWebEngine (Chromium) needs about 2-4 GB RAM per compile job, and Qt's precompiled
-headers need a lot of memory with MSVC, too. On machines with little memory limit the
-number of jobs, e.g. to *RAM in GB / 3*: `-DEXTERNAL_PARALLEL_JOBS=10` (Linux script:
-`--jobs 10`). Example: with 32 GB RAM, 24 jobs ran out of memory while compiling Qt with
-MSVC (`C1076: internal heap limit reached`), 12 jobs work. If the build was killed,
+headers need a lot of memory with MSVC, too (with 32 GB RAM, 24 jobs ran out of memory
+while compiling Qt with MSVC, `C1076: internal heap limit reached`, 12 jobs work).
+Therefore the number of jobs of Qt and QtWebEngine depends on the RAM that is
+*available* when their configure and build steps start (script
+`script/external_qt_jobs.cmake`): (available RAM - 1 GB) / RAM per job, at least 1 and at
+most `EXTERNAL_PARALLEL_JOBS`. Memory used by other programs reduces the number of jobs.
+
+| Build       | RAM per job | 8 GB available | 16 GB available | 32 GB available |
+| ----------- | ----------- | -------------- | --------------- | --------------- |
+| Qt          | 2.5 GB      | 2              | 6               | 12              |
+| QtWebEngine | 3 GB        | 2              | 5               | 10              |
+
+The build log shows the chosen number (`Parallel jobs: ... MB RAM available ...`).
+`-DEXTERNAL_QT_PARALLEL_JOBS=<n>` and `-DEXTERNAL_QTWEBENGINE_PARALLEL_JOBS=<n>` set them
+explicitly. If other externals run out of memory, limit all builds with
+`-DEXTERNAL_PARALLEL_JOBS=10` (Linux script: `--jobs 10`). If the build was killed,
 re-run the build command; finished steps are not repeated. `-UEXTERNAL_PARALLEL_JOBS`
 returns to the number of cores.
 
@@ -338,12 +352,12 @@ Default build directory is `build` inside the itomProject sources (`itomProject/
 the default build directory of the CMake extension of VS Code if itomProject is opened as folder).
 Important options (see `--help` for all):
 
-| Option              | Meaning                                                              |
-| ------------------- | -------------------------------------------------------------------- |
-| `-b, --build DIR`   | build directory                                                      |
+| Option              | Meaning                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `-b, --build DIR`   | build directory                                                                                 |
 | `-j, --jobs N`      | maximum parallel jobs of every external build (default: number of cores), see [Memory](#memory) |
-| `--install-deps`    | install missing packages with `sudo apt install`                     |
-| `--check-deps`      | only check the required packages                                     |
+| `--install-deps`    | install missing packages with `sudo apt install`                                                |
+| `--check-deps`      | only check the required packages                                                                |
 
 Run the script and the build as normal user, not with `sudo`; otherwise the build
 directory belongs to root.
