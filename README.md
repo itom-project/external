@@ -114,23 +114,31 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 
 #### CMake options ####
 
-| Option                         | Default         | Meaning                                                 |
-| ------------------------------ | --------------- | ------------------------------------------------------- |
-| `EXTERNAL_PARALLEL_JOBS`       | number of cores | maximum parallel jobs of every external build (also Qt / QtWebEngine), see [Memory](#memory) |
-| `EXTERNAL_WITH_GSTREAMER`      | `ON`            | find or build GStreamer and enable it in OpenCV (Linux only) |
-| `EXTERNAL_WITH_GLEW`           | `ON`            | find or build GLEW                                      |
-| `EXTERNAL_WITH_FFTW`           | `ON`            | build FFTW (GPL, only for plugins)                      |
-| `EXTERNAL_UPDATE_DISCONNECTED` | `ON`            | do not git-update the checkouts on every build; set `OFF` once after changing a version |
-| `EXTERNAL_FORCE_BUILD`         | `OFF`           | build and install every external again on each build (only for development of the externals) |
-| `EXTERNAL_REGISTER_LD_PATHS`   | `OFF`           | Linux: register the library directories in `/etc/ld.so.conf.d` (calls sudo) |
-| `EXTERNAL_MSYS2_ROOT`          | `C:/msys64`     | Windows: MSYS2 installation that is hidden from all builds, if installed |
-| `EXTERNAL_PLATFORM_NAME`       | detected        | platform directory below `Build`, `Stamp` and `3rdParty` (e.g. `Win11x64`, `Ubuntu2604`); set by the toolchain file for cross compilation |
-| `EXTERNAL_INSTALL_ROOT`        | `itomProject/3rdParty` | root directory of the installed (built or downloaded) externals |
-| `EXTERNAL_FIND_ONLY_INSTALLED` | `ON`            | find the packages of the externals only in `EXTERNAL_INSTALL_ROOT/<platform>` |
-| `EXTERNAL_CLEAN_BUILD`         | `1`             | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after its installation; `3` also delete `Source/<name>` (only the installation in `3rdParty` is kept); `4` like `3`, and the installed files that itom does not need are removed as well (step `prune`, see [Export](#export)) |
-| `EXTERNAL_EXPORT`              | `OFF`           | Windows x64: remove the files of the installed externals that itom does not need; target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
-| `EXTERNAL_DOWNLOAD_PREBUILT`   | `ON`            | download the prebuilt externals of this platform instead of building them, if available and `3rdParty/<platform>` does not exist yet, see [Prebuilt externals](#prebuilt-externals) |
-| `EXTERNAL_PREBUILT_TAG`        | latest Git tag  | release whose prebuilt externals are downloaded (`EXTERNAL_PREBUILT_URL`: `https://github.com/itom-project/external/releases/download`) |
+| Option                         | Default                | Meaning                                                                                      |
+| ------------------------------ | ---------------------- | -------------------------------------------------------------------------------------------- |
+| `EXTERNAL_PARALLEL_JOBS`       | number of cores        | maximum parallel jobs of every external build (also Qt / QtWebEngine), see [Memory](#memory) |
+| `EXTERNAL_WITH_GSTREAMER`      | `ON`                   | find or build GStreamer and enable it in OpenCV (Linux only)                                 |
+| `EXTERNAL_WITH_GLEW`           | `ON`                   | find or build GLEW                                                                           |
+| `EXTERNAL_WITH_FFTW`           | `ON`                   | build FFTW (GPL, only for plugins)                                                           |
+| `EXTERNAL_UPDATE_DISCONNECTED` | `ON`                   | do not git-update the checkouts on every build; set `OFF` once after changing a version      |
+| `EXTERNAL_FORCE_BUILD`         | `OFF`                  | build and install every external again on each build (only for development of the externals) |
+| `EXTERNAL_REGISTER_LD_PATHS`   | `OFF`                  | Linux: register the library directories in `/etc/ld.so.conf.d` (calls sudo)                  |
+| `EXTERNAL_MSYS2_ROOT`          | `C:/msys64`            | Windows: MSYS2 installation that is hidden from all builds, if installed                     |
+| `EXTERNAL_PLATFORM_NAME`       | detected               | platform directory below `Build`, `Stamp` and `3rdParty` (e.g. `Win11x64`, `Ubuntu2604`);    |
+|                                |                        | set by the toolchain file for cross compilation                                              |
+| `EXTERNAL_INSTALL_ROOT`        | `itomProject/3rdParty` | root directory of the installed (built or downloaded) externals                              |
+| `EXTERNAL_FIND_ONLY_INSTALLED` | `ON`                   | find the packages of the externals only in `EXTERNAL_INSTALL_ROOT/<platform>`                |
+| `EXTERNAL_CLEAN_BUILD`         | `1`                    | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after               |
+|                                |                        | its installation; `3` also delete `Source/<name>` (only the installation in                  |
+|                                |                        | `3rdParty` is kept); `4` like `3`, and the installed files that itom does not need           |
+|                                |                        | are removed as well (step `prune`, see [Export](#export))                                    |
+| `EXTERNAL_EXPORT`              | `OFF`                  | Windows x64: remove the files of the installed externals that itom does not need;            |
+|                                |                        | target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
+| `EXTERNAL_DOWNLOAD_PREBUILT`   | `ON`                   | download the prebuilt externals of this platform instead of building them,                   |
+|                                |                        | if available and `3rdParty/<platform>` does not exist yet,                                   |
+|                                |                        | see [Prebuilt externals](#prebuilt-externals)                                                |
+| `EXTERNAL_PREBUILT_TAG`        | latest Git tag         | release whose prebuilt externals are downloaded                                              |
+|                                |                        | (`EXTERNAL_PREBUILT_URL`: `https://github.com/itom-project/external/releases/download`)      |
 
 #### Export ####
 
