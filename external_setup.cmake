@@ -377,6 +377,25 @@ if(EXTERNAL_DEPENDENCY_AFTER_QT)
     unset(_ep)
 endif()
 
+# EXTERNAL_EXPORT (Windows x64): the target external_export removes the files that itom
+# does not need from 3rdParty/<platform> and packs it into one archive, after all external
+# projects are built and installed (see EXTERNAL_EXPORT in cmake/external_macros.cmake):
+#   cmake --build <build dir> --target external_export
+if(EXTERNAL_EXPORT)
+    add_custom_target(external_export
+        COMMAND ${CMAKE_COMMAND} -DINSTALL_PREFIX=${EXTERNAL_INSTALL_PREFIX}
+            -P ${EXTERNAL_ROOT_DIR}/script/external_export.cmake
+        COMMENT "Packing ${EXTERNAL_INSTALL_PREFIX} into one archive (EXTERNAL_EXPORT)"
+        USES_TERMINAL
+        VERBATIM)
+    get_property(_external_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    list(FILTER _external_targets INCLUDE REGEX "-host$")
+    if(_external_targets)
+        add_dependencies(external_export ${_external_targets})
+    endif()
+    unset(_external_targets)
+endif()
+
 external_write_env_script()
 
 message(STATUS "\n")

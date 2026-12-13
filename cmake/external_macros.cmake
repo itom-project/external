@@ -140,6 +140,22 @@ if(NOT EXTERNAL_CLEAN_BUILD MATCHES "^[123]$")
   message(FATAL_ERROR "EXTERNAL_CLEAN_BUILD must be 1, 2 or 3, got '${EXTERNAL_CLEAN_BUILD}'.")
 endif()
 
+# EXTERNAL_EXPORT (Windows x64 only): prepare the installed externals to be passed to
+# other developers, so that they do not have to build them themselves:
+#  - every external project removes the files of its installation that are neither needed
+#    for the configuration nor for the build of itom, nor at runtime, directly after its
+#    installation (step 'prune', script/external_prune_install.cmake)
+#  - the target external_export removes these files from the whole folder
+#    3rdParty/<platform> (also from externals installed before) and packs it into one
+#    archive 3rdParty/itom-3rdParty-<tag>-<platform>.tar.xz (script/external_export.cmake):
+#      cmake --build <build dir> --target external_export
+option(EXTERNAL_EXPORT
+  "Windows x64: remove files of the installed externals that itom does not need, target external_export packs 3rdParty/<platform> into one archive." OFF)
+if(EXTERNAL_EXPORT AND NOT (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8))
+  message(WARNING "EXTERNAL_EXPORT is only supported for Windows x64, it is ignored.")
+  set(EXTERNAL_EXPORT OFF)
+endif()
+
 # external_add_relocate_step(<proj> [<step> ...])
 #
 # Linux/macOS: adds the step 'relocate' to the external project <proj>. After the
@@ -167,16 +183,40 @@ function(external_add_relocate_step proj)
   )
 endfunction()
 
+# external_add_prune_step(<proj> [<step> ...])
+#
+# EXTERNAL_EXPORT=ON: adds the step 'prune' to the external project <proj>. After the
+# install step and the given additional steps, it removes the files of the installation
+# that itom does not need (see script/external_prune_install.cmake). Only installations
+# inside ${EXTERNAL_INSTALL_PREFIX} are pruned.
+function(external_add_prune_step proj)
+  if(NOT EXTERNAL_EXPORT)
+    return()
+  endif()
+  ExternalProject_Get_Property(${proj} INSTALL_DIR)
+  string(FIND "${INSTALL_DIR}/" "${EXTERNAL_INSTALL_PREFIX}/" _pos)
+  if(NOT _pos EQUAL 0)
+    return()
+  endif()
+  ExternalProject_Add_Step(${proj} prune
+    COMMAND ${CMAKE_COMMAND} -DINSTALL_DIR=${INSTALL_DIR}
+      -P ${EXTERNAL_ROOT_DIR}/script/external_prune_install.cmake
+    COMMENT "Removing the files of '${proj}' that itom does not need (EXTERNAL_EXPORT)"
+    DEPENDEES install ${ARGN}
+  )
+endfunction()
+
 # external_add_cleanup_step(<proj> [<step> ...])
 #
 # Adds the step 'cleanup' to the external project <proj>, which deletes its build
 # directory (EXTERNAL_CLEAN_BUILD >= 2) and source directory (EXTERNAL_CLEAN_BUILD 3)
 # after the install step and after the given additional steps of the project (e.g.
 # install-debug), i.e. after the project is completely built and installed.
-# Every external project calls it, therefore it adds the step 'relocate'
-# (external_add_relocate_step) as well.
+# Every external project calls it, therefore it adds the steps 'relocate'
+# (external_add_relocate_step) and 'prune' (external_add_prune_step) as well.
 function(external_add_cleanup_step proj)
   external_add_relocate_step(${proj} ${ARGN})
+  external_add_prune_step(${proj} ${ARGN})
   if(EXTERNAL_CLEAN_BUILD LESS 2)
     return()
   endif()

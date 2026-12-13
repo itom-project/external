@@ -128,6 +128,39 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 | `EXTERNAL_INSTALL_ROOT`        | `itomProject/3rdParty` | root directory of the installed (built or downloaded) externals |
 | `EXTERNAL_FIND_ONLY_INSTALLED` | `ON`            | find the packages of the externals only in `EXTERNAL_INSTALL_ROOT/<platform>` |
 | `EXTERNAL_CLEAN_BUILD`         | `1`             | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after its installation; `3` also delete `Source/<name>` (only the installation in `3rdParty` is kept) |
+| `EXTERNAL_EXPORT`              | `OFF`           | Windows x64: remove the files of the installed externals that itom does not need; target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
+
+#### Export ####
+
+With `-DEXTERNAL_EXPORT=ON` (Windows x64 only), the installed externals can be passed to
+other developers, so that they do not have to build them themselves:
+
+1. Every external project removes the files of its installation that are neither needed
+   for the configuration nor for the build of itom, its plugins and designer plugins, nor
+   at runtime, directly after its installation (step `prune`): the documentation, SBOM
+   files, `__pycache__` folders, the test suite of Python (`Lib/test`) and the static
+   libraries of Qt's QML tooling (QML language server, linter, formatter, qmltc; about
+   1.5 GB). Together about 1.9 GB of 5.7 GB.
+2. The target `external_export` removes these files from the whole folder
+   `3rdParty/<platform>`, also from externals installed before, and packs it into
+   `3rdParty/itom-3rdParty-<tag>-<platform>.tar.xz` (`<tag>`: latest Git tag of this repository, e.g. `v5.0.0-dev`; with the checksum file `.sha256`):
+
+   ```powershell
+   cmake --build <build dir> --config Release --target external_export
+   ```
+
+Both steps are also available as scripts, e.g. for an existing `3rdParty` folder:
+
+```powershell
+# only list what would be removed
+cmake -DINSTALL_PREFIX=<itomProject>/3rdParty/Win11x64 -DDRY_RUN=ON -P script/external_prune_install.cmake
+# remove the files and pack 3rdParty/Win11x64 (options: see the header of the script)
+cmake -DINSTALL_PREFIX=<itomProject>/3rdParty/Win11x64 -P script/external_export.cmake
+```
+
+The archive is extracted in the folder `3rdParty` (e.g. with `cmake -E tar xf
+itom-3rdParty-v5.0.0-dev-Win11x64.tar.xz` or with `tar.exe` of Windows) and restores
+`3rdParty/Win11x64`.
 
 #### Memory ####
 
