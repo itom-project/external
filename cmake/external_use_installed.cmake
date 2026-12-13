@@ -42,6 +42,9 @@
 include(external_prefix)
 include(external_versions)
 include(external_install_dirs)
+# Download the prebuilt externals into ${EXTERNAL_INSTALL_PREFIX}, if it does not exist
+# yet and they are available (EXTERNAL_DOWNLOAD_PREBUILT), before they are searched.
+include(external_download)
 
 option(EXTERNAL_FIND_ONLY_INSTALLED
   "Find the packages of the externals (Qt, OpenCV, PCL, VTK, Boost, Python, ...) only in EXTERNAL_INSTALL_PREFIX (itomProject/3rdParty/<platform>)." ON)

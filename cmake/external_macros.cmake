@@ -131,13 +131,16 @@ endfunction()
 #      keep their build files)
 #   3: only Install is kept; Build/<project> and Source/<name> are deleted as soon as
 #      the project is built and installed
+#   4: like 3, and the installation is reduced to the essentials: the files that are
+#      neither needed for the configuration nor for the build of itom, nor at runtime,
+#      are removed (step 'prune', script/external_prune_install.cmake, see EXTERNAL_EXPORT)
 # The stamps (Stamp/<project>) are kept, so finished projects are not built again.
 # A project whose version changes is built again from scratch (it is downloaded again).
 set(EXTERNAL_CLEAN_BUILD 1 CACHE STRING
-    "Delete build (2) or build and source (3) directories of an external after its installation; 1: keep everything.")
-set_property(CACHE EXTERNAL_CLEAN_BUILD PROPERTY STRINGS 1 2 3)
-if(NOT EXTERNAL_CLEAN_BUILD MATCHES "^[123]$")
-  message(FATAL_ERROR "EXTERNAL_CLEAN_BUILD must be 1, 2 or 3, got '${EXTERNAL_CLEAN_BUILD}'.")
+    "Delete build (2) or build and source (3) directories of an external after its installation, 4: also remove the installed files itom does not need; 1: keep everything.")
+set_property(CACHE EXTERNAL_CLEAN_BUILD PROPERTY STRINGS 1 2 3 4)
+if(NOT EXTERNAL_CLEAN_BUILD MATCHES "^[1234]$")
+  message(FATAL_ERROR "EXTERNAL_CLEAN_BUILD must be 1, 2, 3 or 4, got '${EXTERNAL_CLEAN_BUILD}'.")
 endif()
 
 # EXTERNAL_EXPORT (Windows x64 only): prepare the installed externals to be passed to
@@ -185,12 +188,13 @@ endfunction()
 
 # external_add_prune_step(<proj> [<step> ...])
 #
-# EXTERNAL_EXPORT=ON: adds the step 'prune' to the external project <proj>. After the
-# install step and the given additional steps, it removes the files of the installation
-# that itom does not need (see script/external_prune_install.cmake). Only installations
-# inside ${EXTERNAL_INSTALL_PREFIX} are pruned.
+# EXTERNAL_EXPORT=ON or EXTERNAL_CLEAN_BUILD=4: adds the step 'prune' to the external
+# project <proj>. After the install step and the given additional steps, it removes the
+# files of the installation that itom does not need (see
+# script/external_prune_install.cmake). Only installations inside
+# ${EXTERNAL_INSTALL_PREFIX} are pruned.
 function(external_add_prune_step proj)
-  if(NOT EXTERNAL_EXPORT)
+  if(NOT EXTERNAL_EXPORT AND NOT EXTERNAL_CLEAN_BUILD EQUAL 4)
     return()
   endif()
   ExternalProject_Get_Property(${proj} INSTALL_DIR)
@@ -201,7 +205,7 @@ function(external_add_prune_step proj)
   ExternalProject_Add_Step(${proj} prune
     COMMAND ${CMAKE_COMMAND} -DINSTALL_DIR=${INSTALL_DIR}
       -P ${EXTERNAL_ROOT_DIR}/script/external_prune_install.cmake
-    COMMENT "Removing the files of '${proj}' that itom does not need (EXTERNAL_EXPORT)"
+    COMMENT "Removing the files of '${proj}' that itom does not need"
     DEPENDEES install ${ARGN}
   )
 endfunction()
@@ -209,7 +213,7 @@ endfunction()
 # external_add_cleanup_step(<proj> [<step> ...])
 #
 # Adds the step 'cleanup' to the external project <proj>, which deletes its build
-# directory (EXTERNAL_CLEAN_BUILD >= 2) and source directory (EXTERNAL_CLEAN_BUILD 3)
+# directory (EXTERNAL_CLEAN_BUILD >= 2) and source directory (EXTERNAL_CLEAN_BUILD >= 3)
 # after the install step and after the given additional steps of the project (e.g.
 # install-debug), i.e. after the project is completely built and installed.
 # Every external project calls it, therefore it adds the steps 'relocate'
@@ -225,7 +229,7 @@ function(external_add_cleanup_step proj)
   if(NOT BINARY_DIR STREQUAL SOURCE_DIR)
     list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${BINARY_DIR}")
   endif()
-  if(EXTERNAL_CLEAN_BUILD EQUAL 3)
+  if(EXTERNAL_CLEAN_BUILD GREATER_EQUAL 3)
     list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${SOURCE_DIR}")
   endif()
   if(NOT _commands)
@@ -243,9 +247,9 @@ endfunction()
 # must not be built and installed again on every build.
 option(EXTERNAL_FORCE_BUILD
     "Build and install the external projects again on every build (for development of the externals)." OFF)
-if(EXTERNAL_FORCE_BUILD AND EXTERNAL_CLEAN_BUILD EQUAL 3)
+if(EXTERNAL_FORCE_BUILD AND EXTERNAL_CLEAN_BUILD GREATER_EQUAL 3)
   message(FATAL_ERROR "EXTERNAL_FORCE_BUILD requires the sources of the externals, "
-    "which are deleted with EXTERNAL_CLEAN_BUILD=3. Use EXTERNAL_CLEAN_BUILD 1 or 2.")
+    "which are deleted with EXTERNAL_CLEAN_BUILD=3 or 4. Use EXTERNAL_CLEAN_BUILD 1 or 2.")
 endif()
 macro(force_build proj)
   if(EXTERNAL_FORCE_BUILD)

@@ -1,7 +1,8 @@
 # Removes files from the installation of an external project, that are neither needed for
 # the CMake configuration of itomProject nor for the build of itom, its plugins and
-# designer plugins, nor at runtime (EXTERNAL_EXPORT=ON, Windows x64). This reduces the size
-# of the installation (3rdParty/<platform>), e.g. before it is passed to other developers.
+# designer plugins, nor at runtime (EXTERNAL_EXPORT=ON or EXTERNAL_CLEAN_BUILD=4). This
+# reduces the size of the installation (3rdParty/<platform>), e.g. before it is passed to other
+# developers.
 #
 # Removed (each only if present):
 # 1. all projects: the folders doc, docs, share/doc, sbom, examples and samples (directly in

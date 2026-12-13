@@ -127,8 +127,10 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 | `EXTERNAL_PLATFORM_NAME`       | detected        | platform directory below `Build`, `Stamp` and `3rdParty` (e.g. `Win11x64`, `Ubuntu2604`); set by the toolchain file for cross compilation |
 | `EXTERNAL_INSTALL_ROOT`        | `itomProject/3rdParty` | root directory of the installed (built or downloaded) externals |
 | `EXTERNAL_FIND_ONLY_INSTALLED` | `ON`            | find the packages of the externals only in `EXTERNAL_INSTALL_ROOT/<platform>` |
-| `EXTERNAL_CLEAN_BUILD`         | `1`             | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after its installation; `3` also delete `Source/<name>` (only the installation in `3rdParty` is kept) |
+| `EXTERNAL_CLEAN_BUILD`         | `1`             | disk space: `1` keep everything; `2` delete `Build/<platform>/<project>` after its installation; `3` also delete `Source/<name>` (only the installation in `3rdParty` is kept); `4` like `3`, and the installed files that itom does not need are removed as well (step `prune`, see [Export](#export)) |
 | `EXTERNAL_EXPORT`              | `OFF`           | Windows x64: remove the files of the installed externals that itom does not need; target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
+| `EXTERNAL_DOWNLOAD_PREBUILT`   | `ON`            | download the prebuilt externals of this platform instead of building them, if available and `3rdParty/<platform>` does not exist yet, see [Prebuilt externals](#prebuilt-externals) |
+| `EXTERNAL_PREBUILT_TAG`        | latest Git tag  | release whose prebuilt externals are downloaded (`EXTERNAL_PREBUILT_URL`: `https://github.com/itom-project/external/releases/download`) |
 
 #### Export ####
 
@@ -140,7 +142,8 @@ other developers, so that they do not have to build them themselves:
    at runtime, directly after its installation (step `prune`): the documentation, SBOM
    files, `__pycache__` folders, the test suite of Python (`Lib/test`) and the static
    libraries of Qt's QML tooling (QML language server, linter, formatter, qmltc; about
-   1.5 GB). Together about 1.9 GB of 5.7 GB.
+   1.5 GB). Together about 1.9 GB of 5.7 GB. The same step runs with
+   `-DEXTERNAL_CLEAN_BUILD=4`, without the export target.
 2. The target `external_export` removes these files from the whole folder
    `3rdParty/<platform>`, also from externals installed before, and packs it into
    `3rdParty/itom-3rdParty-<tag>-<platform>.tar.xz` (`<tag>`: latest Git tag of this repository, e.g. `v5.0.0-dev`; with the checksum file `.sha256`):
@@ -161,6 +164,32 @@ cmake -DINSTALL_PREFIX=<itomProject>/3rdParty/Win11x64 -P script/external_export
 The archive is extracted in the folder `3rdParty` (e.g. with `cmake -E tar xf
 itom-3rdParty-v5.0.0-dev-Win11x64.tar.xz` or with `tar.exe` of Windows) and restores
 `3rdParty/Win11x64`.
+To publish it, upload the archive and its `.sha256` file as assets of the GitHub release
+`<tag>` of this repository; then they are downloaded automatically (see below).
+
+#### Prebuilt externals ####
+
+With `EXTERNAL_DOWNLOAD_PREBUILT=ON` (default), the configuration first checks whether
+prebuilt externals are published for the current tag and platform, i.e. whether
+`https://github.com/itom-project/external/releases/download/<tag>/itom-3rdParty-<tag>-<platform>.tar.xz`
+exists (e.g. `itom-3rdParty-v5.0.0-dev-Win11x64.tar.xz`, about 600 MB). If so, it is
+downloaded to `<build>/external/Download/itom-3rdParty`, its SHA256 checksum is checked,
+and it is extracted to `3rdParty/<platform>`. The absolute paths of the machine that
+created the archive (in `*.cmake` and `*.pc` files) are replaced by the local path. The
+following checks then find the externals and only build those that are missing or have
+another version.
+
+- The download is only done if `3rdParty/<platform>` does not exist or is empty; installed
+  externals are never overwritten. Delete or rename the folder to download them again.
+- If no archive exists (e.g. on Linux or for a tag without prebuilt externals) or the
+  download fails, the externals are built as before.
+- `<tag>` is the latest Git tag of this repository (`git describe --tags --abbrev=0`), or
+  `EXTERNAL_PREBUILT_TAG`. `-DEXTERNAL_DOWNLOAD_PREBUILT=OFF` never downloads.
+- If `Python3_EXECUTABLE` is not set, the installed (e.g. downloaded) Python is also the
+  Python interpreter of the external build, so no separate Python installation is needed.
+- Like all other externals, Python, libusb and GenICam are only built if they are not
+  installed yet (or with `EXTERNAL_FORCE_BUILD`).
+- With `EXTERNAL_CLEAN_BUILD` >= 3, the downloaded archive is deleted after extraction.
 
 #### Memory ####
 

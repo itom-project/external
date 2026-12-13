@@ -76,6 +76,29 @@ if(EXISTS "${EXTERNAL_MSYS2_ROOT}")
     list(APPEND CMAKE_IGNORE_PREFIX_PATH "${EXTERNAL_MSYS2_ROOT}")
 endif()
 
+# Download the prebuilt externals first (EXTERNAL_DOWNLOAD_PREBUILT, see
+# cmake/external_download.cmake). If Python3_EXECUTABLE is not set, the installed external
+# Python (downloaded or built before) is also the interpreter of the external build
+# (find_package(Python3) in external_config.cmake), so that no separate Python
+# installation is needed.
+include(external_prefix)
+include(external_versions)
+include(external_install_dirs)
+include(external_download)
+if(NOT Python3_EXECUTABLE)
+    if(WIN32)
+        set(_external_python_exe "${EXTERNAL_INSTALL_DIR_PYTHON}/python.exe")
+    else()
+        set(_external_python_exe "${EXTERNAL_INSTALL_DIR_PYTHON}/bin/python3")
+    endif()
+    if(EXISTS "${_external_python_exe}")
+        message(STATUS "Python interpreter of the external build: ${_external_python_exe}")
+        set(Python3_EXECUTABLE "${_external_python_exe}" CACHE FILEPATH
+            "Python interpreter for the build of the externals" FORCE)
+    endif()
+    unset(_external_python_exe)
+endif()
+
 include(external_config)
 include(external_prefix)
 # versions first: some repository URLs contain the version (e.g. GLEW)
@@ -99,8 +122,23 @@ message(STATUS "--------------------------- \n")
 
 # Python is built first: its python executable (with the pip packages of
 # EXTERNAL_PYTHON_PIP_PACKAGES, e.g. html5lib) is also used to build Qt/QtWebEngine.
-fetch_python()
-compile_python()
+# Like the other externals, Python, libusb and GenICam are only built if they are not
+# installed yet (e.g. downloaded, see EXTERNAL_DOWNLOAD_PREBUILT) or with EXTERNAL_FORCE_BUILD.
+# (Python: the pip packages are only installed when Python is built.)
+if(WIN32)
+    set(_external_python_exe "${EXTERNAL_INSTALL_DIR_PYTHON}/python.exe")
+else()
+    set(_external_python_exe "${EXTERNAL_INSTALL_DIR_PYTHON}/bin/python3")
+endif()
+if(EXISTS "${_external_python_exe}" AND NOT EXTERNAL_FORCE_BUILD)
+    message(STATUS "Python v${EXTERNAL_VERSION_PYTHON}: yes")
+    set(EXTERNAL_PYTHON_EXECUTABLE "${_external_python_exe}")
+else()
+    message(STATUS "Python v${EXTERNAL_VERSION_PYTHON}: no")
+    fetch_python()
+    compile_python()
+endif()
+unset(_external_python_exe)
 # itom must not be configured before the external Python is installed (otherwise it
 # would not find Python, or with EXTERNAL_FIND_ONLY_INSTALLED=OFF another one).
 if(NOT EXISTS "${EXTERNAL_PYTHON_EXECUTABLE}")
@@ -144,12 +182,21 @@ else(NOT Qt6_FOUND)
     qt_standard_project_setup()
 endif(NOT Qt6_FOUND)
 
-#builds on windows but no install files // check linux
-fetch_libusb()
-compile_libusb()
+if(IS_DIRECTORY "${EXTERNAL_INSTALL_DIR_LIBUSB}/lib" AND NOT EXTERNAL_FORCE_BUILD)
+    message(STATUS "libusb v${EXTERNAL_VERSION_LIBUSB}: yes")
+else()
+    message(STATUS "libusb v${EXTERNAL_VERSION_LIBUSB}: no")
+    fetch_libusb()
+    compile_libusb()
+endif()
 
-fetch_genicam()
-compile_genicam()
+if(IS_DIRECTORY "${EXTERNAL_INSTALL_DIR_GENICAM}/library" AND NOT EXTERNAL_FORCE_BUILD)
+    message(STATUS "GenICam v${EXTERNAL_VERSION_GENICAM}: yes")
+else()
+    message(STATUS "GenICam v${EXTERNAL_VERSION_GENICAM}: no")
+    fetch_genicam()
+    compile_genicam()
+endif()
 
 message(STATUS "CMAKE_SYSTEM_INCLUDE_PATH: ${CMAKE_SYSTEM_INCLUDE_PATH}")
 message(STATUS "CMAKE_INCLUDE_PATH: ${CMAKE_INCLUDE_PATH}")
