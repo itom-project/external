@@ -440,6 +440,9 @@ The platform name is `macOS<major version><arch>`, e.g. `macOS15arm64`.
 * QtWebEngine: Homebrew's bison and flex (keg-only) are put first on `PATH`; the bison
   2.3 of macOS is too old for Chromium.
 * GStreamer is built without the V4L2 plugin (Linux only); GLib is always built.
+* FFTW: Homebrew's `ocaml-num` has a META file without the directory of `nums.cmxa`
+  (ocamlbuild: "Cannot find file .../num/nums.cmxa"). `script/fftw_generate_codelets.py`
+  then writes a corrected copy to `genfft/_findlib` and prepends it to `OCAMLPATH`.
 * GenICam: binary package `Mac64_Universal`.
 * PCL is built without OpenMP (not part of Apple Clang).
 * Libraries found in the Homebrew prefix (x264, x265, lz4, xz, zstd, ...) are linked from

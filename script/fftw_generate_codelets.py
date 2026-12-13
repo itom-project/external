@@ -176,9 +176,50 @@ class Generator:
         if not ocamlbuild:
             raise RuntimeError("ocamlbuild not found (OCaml with ocamlbuild, ocamlfind and num required)")
         log(f"building genfft with {ocamlbuild}")
+        self.fix_num_findlib()
         subprocess.run(
             [ocamlbuild, "-classic-display", "-pkgs", "num"] + targets,
             cwd=self.genfft_dir, env=self.env, check=True)
+
+    def fix_num_findlib(self):
+        """Works around a findlib package num whose sub package num.core does not point to
+        the directory of the library (e.g. Homebrew's ocaml-num: META in lib/ocaml/num, but
+        nums.cmxa in lib/ocaml, without 'directory = "^"'). ocamlbuild then fails with
+        'Cannot find file .../num/nums.cmxa'. A corrected copy of the META file, with the
+        directory of nums.cmxa, is written to genfft/_findlib and prepended to OCAMLPATH."""
+        ocamlfind = self.which("ocamlfind")
+        if not ocamlfind:
+            return
+
+        def query(*args):
+            result = subprocess.run([ocamlfind] + list(args), env=self.env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            return result.stdout.decode("utf-8").strip() if result.returncode == 0 else ""
+
+        core_dir = query("query", "-format", "%d", "num.core")
+        if not core_dir or os.path.isfile(os.path.join(core_dir, "nums.cmxa")):
+            return
+        num_dir = query("query", "-format", "%d", "num")
+        meta = os.path.join(num_dir, "META")
+        candidates = [os.path.dirname(num_dir), query("printconf", "stdlib")]
+        lib_dir = next((d for d in candidates
+                        if d and os.path.isfile(os.path.join(d, "nums.cmxa"))), None)
+        if not lib_dir or not os.path.isfile(meta):
+            return
+        with open(meta, encoding="utf-8") as f:
+            content = f.read()
+        content, count = re.subn(r'(package\s+"core"\s*\()',
+                                 lambda m: f'{m.group(1)}\n  directory = "{lib_dir}"', content)
+        if count == 0:
+            return
+        overlay = os.path.join(self.genfft_dir, "_findlib")
+        os.makedirs(os.path.join(overlay, "num"), exist_ok=True)
+        with open(os.path.join(overlay, "num", "META"), "w", encoding="utf-8") as f:
+            f.write(content)
+        ocamlpath = self.env.get("OCAMLPATH", "")
+        self.env["OCAMLPATH"] = overlay + (os.pathsep + ocamlpath if ocamlpath else "")
+        log(f"findlib package num.core does not contain nums.cmxa, using {lib_dir} "
+            f"(corrected META in {overlay})")
 
     def genfft(self, name):
         exe = os.path.join(self.genfft_dir, "_build", name)
