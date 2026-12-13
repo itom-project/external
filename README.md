@@ -213,7 +213,7 @@ returns to the number of cores.
 
 Before running itom, add the library directories of the externals to the library path:
 
-    source <build>/external/itom_external_env.sh        # Linux
+    source <build>/external/itom_external_env.sh        # Linux, macOS (DYLD_LIBRARY_PATH)
     call <build>\external\itom_external_env.bat         # Windows
 
 #### OpenCV video I/O ####
@@ -222,6 +222,7 @@ Before running itom, add the library directories of the externals to the library
 | -------- | ---------------------------------------------------------------------------------------------------- |
 | Windows  | Media Foundation (MSMF) and DirectShow (DSHOW), both part of Windows                                 |
 | Linux    | FFmpeg (video files and streams), GStreamer (pipelines, e.g. network streams and V4L2 cameras), V4L2 |
+| macOS    | FFmpeg, GStreamer (without V4L2), AVFoundation                                                       |
 
 On Windows, OpenCV is configured with `WITH_FFMPEG=OFF`, `WITH_GSTREAMER=OFF` and
 `OPENCV_FFMPEG_SKIP_DOWNLOAD=ON`, so it also does not download its prebuilt FFmpeg plugin.
@@ -393,6 +394,56 @@ streams and V4L2 cameras). Both are found by OpenCV via pkg-config.
   GStreamer can be disabled with `-DEXTERNAL_WITH_GSTREAMER=OFF`.
 * GLib (needed by GStreamer) is taken from the system (`libglib2.0-dev`); it is only
   built from source if it is missing.
+
+
+### Building on macOS ###
+
+Adapted on macOS 27 (arm64) with CMake 4.5, Apple Clang 16 and the macOS SDK 15.2. The
+detailed description is part of the itom documentation
+(`itom/docs/userDoc/source/02_installation/build_osx.rst`).
+
+#### Requirements ####
+
+* **Xcode** with the **Metal Toolchain** for QtWebEngine: its configure step checks for
+  Apple's Metal compiler (`xcrun metal`), which is not part of the Command Line Tools:
+
+      sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+      sudo xcodebuild -license accept
+      xcodebuild -downloadComponent MetalToolchain
+
+* Build tools and libraries from [Homebrew](https://brew.sh):
+
+      # build tools
+      brew install cmake git ninja meson nasm pkgconf
+      # FFmpeg (x264, x265), FLANN (lz4), Python (OpenSSL, xz, zstd)
+      brew install x264 x265 lz4 openssl@3 xz zstd
+      # QtWebEngine
+      brew install gperf bison flex node
+      # FFTW (generation of the codelets with OCaml)
+      brew install ocaml ocamlbuild ocaml-findlib ocaml-num
+
+#### Configure ####
+
+    cmake -S itomProject -B itomProject/build -DCMAKE_BUILD_TYPE=Release
+    cmake --build itomProject/build --parallel 1
+
+The platform name is `macOS<major version><arch>`, e.g. `macOS15arm64`.
+
+#### macOS specific behaviour ####
+
+* Python is configured with `--with-openssl=$(brew --prefix openssl@3)` (Homebrew's
+  `openssl@3` is keg-only); another OpenSSL can be set with `EXTERNAL_PYTHON_OPENSSL_ROOT`.
+  Without OpenSSL, Python has no `ssl` module and pip cannot install the packages.
+* Qt: without Xcode (Command Line Tools only), Qt is configured with
+  `-DQT_NO_XCODE_MIN_VERSION_CHECK=ON` (otherwise "Can't determine Xcode version");
+  only QtWebEngine requires Xcode.
+* QtWebEngine: Homebrew's bison and flex (keg-only) are put first on `PATH`; the bison
+  2.3 of macOS is too old for Chromium.
+* GStreamer is built without the V4L2 plugin (Linux only); GLib is always built.
+* GenICam: binary package `Mac64_Universal`.
+* PCL is built without OpenMP (not part of Apple Clang).
+* Libraries found in the Homebrew prefix (x264, x265, lz4, xz, zstd, ...) are linked from
+  there. The installation is not relocatable: the step `relocate` only handles ELF files.
 
 
 ### Recognition ###
