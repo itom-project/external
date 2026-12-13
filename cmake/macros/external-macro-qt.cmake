@@ -209,6 +209,27 @@ macro(compile_qt)
     # (many GB). Therefore no submodules are cloned by ExternalProject (CMP0097) and
     # the submodule is fetched with --depth 1 in the patch step instead.
     find_package(Git REQUIRED)
+    # Linux arm64: SME2 is turned off in Chromium's ffmpeg if the assembler does not
+    # know it (e.g. Ubuntu 22.04 / JetPack 6), see the script
+    set(_qtwe_sme2_patch "")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+      set(_qtwe_sme2_patch
+        COMMAND ${CMAKE_COMMAND} -DQTWEBENGINE_SOURCE_DIR=${EXTERNAL_SOURCE_PREFIX}/qtwebengine
+          -DC_COMPILER=${CMAKE_C_COMPILER} -DWORK_DIR=${EXTERNAL_TMP_PREFIX}/qtwebengine-fetch
+          -P ${EXTERNAL_ROOT_DIR}/cmake/patches/qtwebengine-arm64-sme2.cmake)
+    endif()
+    # Reminder: the SME2 fix was checked with these versions. After an update of Qt or
+    # QtWebEngine, check cmake/patches/qtwebengine-arm64-sme2.cmake (still needed? do
+    # the replaced lines still exist?) and update the versions here.
+    set(_qtwe_sme2_checked_qt 6.12.0)
+    set(_qtwe_sme2_checked_qtwebengine 6.140.0)
+    if(NOT EXTERNAL_VERSION_QT VERSION_EQUAL _qtwe_sme2_checked_qt OR
+       NOT EXTERNAL_VERSION_QTWEBENGINE VERSION_EQUAL _qtwe_sme2_checked_qtwebengine)
+      message(WARNING "Qt ${EXTERNAL_VERSION_QT} / QtWebEngine ${EXTERNAL_VERSION_QTWEBENGINE}: "
+        "the SME2 fix for Linux arm64 (cmake/patches/qtwebengine-arm64-sme2.cmake) was checked "
+        "with Qt ${_qtwe_sme2_checked_qt} / QtWebEngine ${_qtwe_sme2_checked_qtwebengine}. "
+        "Check if it is still needed and update the versions in cmake/macros/external-macro-qt.cmake.")
+    endif()
     ExternalProject_Add(
       qtwebengine-fetch
       SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
@@ -225,6 +246,7 @@ macro(compile_qt)
       # source fixes for MSVC >= 19.5x (VS 2026), see the script
       COMMAND ${CMAKE_COMMAND} -DQTWEBENGINE_SOURCE_DIR=${EXTERNAL_SOURCE_PREFIX}/qtwebengine
         -P ${EXTERNAL_ROOT_DIR}/cmake/patches/qtwebengine-msvc-fixes.cmake
+      ${_qtwe_sme2_patch}
       USES_TERMINAL_PATCH 1
       CONFIGURE_COMMAND ""
       BUILD_COMMAND ""
