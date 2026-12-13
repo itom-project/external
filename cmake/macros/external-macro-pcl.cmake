@@ -46,6 +46,14 @@ endmacro()
 macro(compile_pcl)
   set(proj pcl-host)
   get_try_run_results_file(${proj})
+  # macOS: Apple Clang has no OpenMP. If find_package(OpenMP) fails, PCL falls back to
+  # the flags of Homebrew's libomp ($(brew --prefix libomp)), even if libomp is not
+  # installed, and the build fails ('omp.h' file not found). Without the fallback, PCL
+  # is built without OpenMP and does not depend on Homebrew's libomp at runtime.
+  set(PCL_PLATFORM_ARGS "")
+  if(APPLE)
+    list(APPEND PCL_PLATFORM_ARGS -DUSE_HOMEBREW_FALLBACK:BOOL=OFF)
+  endif()
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_PCL}
@@ -95,6 +103,7 @@ macro(compile_pcl)
       # glew-host is not built; qhull is found via QHULL_ROOT / CMAKE_PREFIX_PATH
       -DQHULL_ROOT:PATH=${EXTERNAL_INSTALL_DIR_QHULL}
       -DWITH_QT:STRING=QT6
+      ${PCL_PLATFORM_ARGS}
       #-C ${try_run_results_file}
   )
   # Note (Windows): the lz4 headers that FLANN's headers include are copied

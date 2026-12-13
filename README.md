@@ -444,7 +444,12 @@ The platform name is `macOS<major version><arch>`, e.g. `macOS15arm64`.
   (ocamlbuild: "Cannot find file .../num/nums.cmxa"). `script/fftw_generate_codelets.py`
   then writes a corrected copy to `genfft/_findlib` and prepends it to `OCAMLPATH`.
 * GenICam: binary package `Mac64_Universal`.
-* PCL is built without OpenMP (not part of Apple Clang).
+* OpenCV: the pkg-config directory of glib-host is part of its `PKG_CONFIG_PATH`
+  (gstreamer-1.0.pc requires glib-2.0).
+* FLANN: `lz4.h` and `lz4hc.h` are copied from Homebrew's lz4 into FLANN's include
+  directory, as on Windows (Apple Clang does not search the Homebrew prefix).
+* PCL is built without OpenMP (not part of Apple Clang); PCL's Homebrew libomp fallback
+  is disabled (`USE_HOMEBREW_FALLBACK=OFF`), it sets the flags even without libomp.
 * Libraries found in the Homebrew prefix (x264, x265, lz4, xz, zstd, ...) are linked from
   there. The installation is not relocatable: the step `relocate` only handles ELF files.
 
