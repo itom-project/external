@@ -25,6 +25,7 @@ GENERATOR=""
 TARGET=""
 PLATFORM=""
 ALLOW_ROOT=0
+EXTRA_CMAKE_ARGS=()
 
 # ---------------------------------------------------------------------------------------
 # Required Ubuntu packages (keep in sync with external/README.md)
@@ -57,8 +58,8 @@ Options:
   -t, --build-type TYPE  Release or Debug (default: ${BUILD_TYPE})
   -j, --jobs N           maximum number of parallel jobs of every external build
                          (EXTERNAL_PARALLEL_JOBS, default: ${JOBS} = number of cores).
-                         QtWebEngine needs about 2-4 GB RAM per job, so choose a lower value
-                         on machines with little memory, e.g. RAM in GB / 4.
+                         Qt and QtWebEngine use fewer jobs if little RAM is available
+                         (about 2.5 / 3 GB per job, see external/README.md).
   -G, --generator NAME   CMake generator (default: CMake's default, e.g. "Unix Makefiles")
       --target NAME      only build this target and its dependencies (e.g. qt-host or
                          qtwebengine-host), without the final verification. Used to split
@@ -67,9 +68,12 @@ Options:
       --platform NAME    EXTERNAL_PLATFORM_NAME (default: detected, e.g. Ubuntu2604 or
                          Debian13arm64), e.g. JetPack7arm64
       --install-deps     install missing Ubuntu packages with 'sudo apt install'
-      --check-deps       only check the required Ubuntu packages and exit
+      --check-deps       only check the required Ubuntu packages and exit (with
+                         --install-deps: install the missing packages and exit)
       --allow-root       allow running as root, e.g. in a container (apt-get is called
                          without sudo then)
+  -D VAR=VALUE           additional CMake cache entry for the configuration, e.g.
+                         -DEXTERNAL_CLEAN_BUILD=3 (can be given several times)
   -h, --help             show this help
 EOF
 }
@@ -93,6 +97,8 @@ while [[ $# -gt 0 ]]; do
         --target) TARGET="$2"; shift 2 ;;
         --platform) PLATFORM="$2"; shift 2 ;;
         --allow-root) ALLOW_ROOT=1; shift ;;
+        -D) EXTRA_CMAKE_ARGS+=("-D$2"); shift 2 ;;
+        -D*) EXTRA_CMAKE_ARGS+=("$1"); shift ;;
         --install-deps) INSTALL_DEPS=1; shift ;;
         --check-deps) CHECK_ONLY=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -131,7 +137,7 @@ done
 if [[ ${#MISSING[@]} -gt 0 ]]; then
     echo "Missing Ubuntu packages (${#MISSING[@]}):"
     printf '  %s\n' "${MISSING[@]}"
-    if [[ ${INSTALL_DEPS} -eq 1 && ${CHECK_ONLY} -eq 0 ]]; then
+    if [[ ${INSTALL_DEPS} -eq 1 ]]; then
         ${SUDO} apt-get update
         ${SUDO} apt-get install -y "${MISSING[@]}"
     else
@@ -166,6 +172,7 @@ fi
 if [[ -n "${PLATFORM}" ]]; then
     CMAKE_ARGS+=(-DEXTERNAL_PLATFORM_NAME="${PLATFORM}")
 fi
+CMAKE_ARGS+=("${EXTRA_CMAKE_ARGS[@]}")
 
 mkdir -p "${BUILD_DIR}"
 LOG_DIR="${BUILD_DIR}/external-logs"
@@ -185,6 +192,11 @@ echo
 echo "=== Building externals (log: ${LOG_DIR}/build.log)"
 BUILD_ARGS=(--build "${BUILD_DIR}" --config "${BUILD_TYPE}" --parallel 1)
 if [[ -n "${TARGET}" ]]; then
+    # the target only exists if its external is not installed yet
+    if ! grep -qE "/${TARGET}\.dir$" "${BUILD_DIR}/CMakeFiles/TargetDirectories.txt"; then
+        echo "Target ${TARGET} does not exist: it is already installed (or disabled)."
+        exit 0
+    fi
     BUILD_ARGS+=(--target "${TARGET}")
 fi
 START=$(date +%s)

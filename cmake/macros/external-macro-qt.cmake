@@ -117,7 +117,29 @@ macro(compile_qt)
       list(APPEND QT_DEPENDS python-host)
     endif()
   endif()
-  set(QT_WEBENGINE_JOBS_ENV ${CMAKE_COMMAND} -E env NINJAFLAGS=-j${EXTERNAL_PARALLEL_JOBS})
+  # Parallel jobs depending on the RAM: the configure and build steps of Qt and
+  # QtWebEngine are run by script/external_qt_jobs.cmake, which determines the number
+  # of jobs from the RAM that is available when the step starts:
+  # (available RAM - 1 GB) / RAM per job, at least 1, at most EXTERNAL_PARALLEL_JOBS.
+  # Qt needs about 2.5 GB per job (MSVC with precompiled headers: 12 jobs work with
+  # 32 GB, 24 jobs do not), QtWebEngine (Chromium) about 3 GB per job.
+  # EXTERNAL_QT_PARALLEL_JOBS and EXTERNAL_QTWEBENGINE_PARALLEL_JOBS set them explicitly.
+  set(EXTERNAL_QT_PARALLEL_JOBS "" CACHE STRING
+    "Parallel jobs of the Qt build (empty: depending on the available RAM, at most EXTERNAL_PARALLEL_JOBS)")
+  set(EXTERNAL_QTWEBENGINE_PARALLEL_JOBS "" CACHE STRING
+    "Parallel jobs of the QtWebEngine build (empty: depending on the available RAM, at most EXTERNAL_PARALLEL_JOBS)")
+  foreach(_qt_jobs_var EXTERNAL_QT_PARALLEL_JOBS EXTERNAL_QTWEBENGINE_PARALLEL_JOBS)
+    if(${_qt_jobs_var} AND NOT ${_qt_jobs_var} MATCHES "^[1-9][0-9]*$")
+      message(FATAL_ERROR "${_qt_jobs_var} must be empty or a positive integer, got '${${_qt_jobs_var}}'.")
+    endif()
+  endforeach()
+  set(QT_JOBS_RUN ${CMAKE_COMMAND} -DMB_PER_JOB=2560 -DMAX_JOBS=${EXTERNAL_PARALLEL_JOBS}
+    -DJOBS=${EXTERNAL_QT_PARALLEL_JOBS} -P ${EXTERNAL_ROOT_DIR}/script/external_qt_jobs.cmake --)
+  set(QT_WEBENGINE_JOBS_RUN ${CMAKE_COMMAND} -DMB_PER_JOB=3072 -DMAX_JOBS=${EXTERNAL_PARALLEL_JOBS}
+    -DJOBS=${EXTERNAL_QTWEBENGINE_PARALLEL_JOBS} -P ${EXTERNAL_ROOT_DIR}/script/external_qt_jobs.cmake --)
+  message(STATUS "Qt / QtWebEngine: parallel jobs depending on the available RAM at build time "
+    "(2.5 / 3 GB per job, at most ${EXTERNAL_PARALLEL_JOBS})")
+  set(QT_WEBENGINE_JOBS_ENV ${CMAKE_COMMAND} -E env)
   # Some of Chromium's build tools do not use Python3_EXECUTABLE, but call "python"
   # from PATH (e.g. tools/protoc_wrapper/protoc-gen-ts_proto.bat). On Windows, this
   # may otherwise be the Microsoft Store placeholder ("Python was not found"). Put
@@ -141,9 +163,11 @@ macro(compile_qt)
   endif()
   if(EXTERNAL_QT_SEPARATE_WEBENGINE)
     # QtWebEngine is not part of this build (built as qtwebengine-host below)
-    set(QT_CONFIGURE_JOBS_ENV "")
+    set(QT_CONFIGURE_JOBS_ENV ${QT_JOBS_RUN})
+    set(QT_BUILD_JOBS_RUN ${QT_JOBS_RUN})
   else()
-    set(QT_CONFIGURE_JOBS_ENV ${QT_WEBENGINE_JOBS_ENV})
+    set(QT_CONFIGURE_JOBS_ENV ${QT_WEBENGINE_JOBS_RUN} ${QT_WEBENGINE_JOBS_ENV})
+    set(QT_BUILD_JOBS_RUN ${QT_WEBENGINE_JOBS_RUN})
   endif()
   if(WIN32)
     set(QT_CONFIGURE_SCRIPT ${EXTERNAL_SOURCE_PREFIX}/qt/configure.bat)
@@ -185,8 +209,8 @@ macro(compile_qt)
       -release
       -shared
       ${QT_CONFIGURE_CMAKE_ARGS}
-    BUILD_COMMAND ${CMAKE_COMMAND} -E env NINJAJOBS=-j${EXTERNAL_PARALLEL_JOBS}
-      ${QT_RUN} ${QT_CMAKE} --build ${EXTERNAL_BUILD_PREFIX}/qt-host --parallel ${EXTERNAL_PARALLEL_JOBS}
+    BUILD_COMMAND ${QT_BUILD_JOBS_RUN}
+      ${QT_RUN} ${QT_CMAKE} --build ${EXTERNAL_BUILD_PREFIX}/qt-host --parallel @JOBS@
     INSTALL_COMMAND ${QT_RUN} ${QT_CMAKE} --install ${EXTERNAL_BUILD_PREFIX}/qt-host
   )
 
@@ -211,6 +235,27 @@ macro(compile_qt)
     # (many GB). Therefore no submodules are cloned by ExternalProject (CMP0097) and
     # the submodule is fetched with --depth 1 in the patch step instead.
     find_package(Git REQUIRED)
+    # Linux arm64: SME2 is turned off in Chromium's ffmpeg if the assembler does not
+    # know it (e.g. Ubuntu 22.04 / JetPack 6), see the script
+    set(_qtwe_sme2_patch "")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+      set(_qtwe_sme2_patch
+        COMMAND ${CMAKE_COMMAND} -DQTWEBENGINE_SOURCE_DIR=${EXTERNAL_SOURCE_PREFIX}/qtwebengine
+          -DC_COMPILER=${CMAKE_C_COMPILER} -DWORK_DIR=${EXTERNAL_TMP_PREFIX}/qtwebengine-fetch
+          -P ${EXTERNAL_ROOT_DIR}/cmake/patches/qtwebengine-arm64-sme2.cmake)
+    endif()
+    # Reminder: the SME2 fix was checked with these versions. After an update of Qt or
+    # QtWebEngine, check cmake/patches/qtwebengine-arm64-sme2.cmake (still needed? do
+    # the replaced lines still exist?) and update the versions here.
+    set(_qtwe_sme2_checked_qt 6.12.0)
+    set(_qtwe_sme2_checked_qtwebengine 6.140.0)
+    if(NOT EXTERNAL_VERSION_QT VERSION_EQUAL _qtwe_sme2_checked_qt OR
+       NOT EXTERNAL_VERSION_QTWEBENGINE VERSION_EQUAL _qtwe_sme2_checked_qtwebengine)
+      message(WARNING "Qt ${EXTERNAL_VERSION_QT} / QtWebEngine ${EXTERNAL_VERSION_QTWEBENGINE}: "
+        "the SME2 fix for Linux arm64 (cmake/patches/qtwebengine-arm64-sme2.cmake) was checked "
+        "with Qt ${_qtwe_sme2_checked_qt} / QtWebEngine ${_qtwe_sme2_checked_qtwebengine}. "
+        "Check if it is still needed and update the versions in cmake/macros/external-macro-qt.cmake.")
+    endif()
     ExternalProject_Add(
       qtwebengine-fetch
       SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
@@ -227,6 +272,7 @@ macro(compile_qt)
       # source fixes for MSVC >= 19.5x (VS 2026), see the script
       COMMAND ${CMAKE_COMMAND} -DQTWEBENGINE_SOURCE_DIR=${EXTERNAL_SOURCE_PREFIX}/qtwebengine
         -P ${EXTERNAL_ROOT_DIR}/cmake/patches/qtwebengine-msvc-fixes.cmake
+      ${_qtwe_sme2_patch}
       USES_TERMINAL_PATCH 1
       CONFIGURE_COMMAND ""
       BUILD_COMMAND ""
@@ -260,12 +306,12 @@ macro(compile_qt)
       LIST_SEPARATOR |
       # QT_GENERATE_SBOM=OFF: no SBOM (software bill of materials) files; they are not
       # needed and would require the Python package spdx-tools (warning otherwise).
-      CONFIGURE_COMMAND ${QT_WEBENGINE_JOBS_ENV}
+      CONFIGURE_COMMAND ${QT_WEBENGINE_JOBS_RUN} ${QT_WEBENGINE_JOBS_ENV}
         ${QT_RUN} ${QT_CONFIGURE_MODULE} ${EXTERNAL_SOURCE_PREFIX}/qtwebengine
         -- -DQT_GENERATE_SBOM=OFF ${QT_EXTRA_CMAKE_ARGS}
-      BUILD_COMMAND ${QT_WEBENGINE_JOBS_ENV}
+      BUILD_COMMAND ${QT_WEBENGINE_JOBS_RUN} ${QT_WEBENGINE_JOBS_ENV}
         ${QT_RUN} ${QT_CMAKE} --build ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
-        --parallel ${EXTERNAL_PARALLEL_JOBS}
+        --parallel @JOBS@
       INSTALL_COMMAND ${QT_RUN} ${QT_CMAKE} --install ${EXTERNAL_BUILD_PREFIX}/qtwebengine-host
     )
     external_add_cleanup_step(qtwebengine-host)

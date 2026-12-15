@@ -58,6 +58,7 @@ set(EXTERNAL_PYTHON_PIP_PACKAGES
   openpyxl
   pandas
   plotly
+  pooch
   pydata-sphinx-theme
   pytest
   qbstyles

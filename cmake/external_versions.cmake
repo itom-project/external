@@ -35,6 +35,8 @@ set(EXTERNAL_VERSION_QT 6.12.0)
 # Since Qt 6.12, QtWebEngine has its own release cycle and version numbers
 # (6.<Chromium major>.x). 6.140.0 is built against the Qt 6.12.0 modules.
 # Only used for Qt >= 6.12; for older Qt, qtwebengine is a submodule of qt5.git.
+# After changing EXTERNAL_VERSION_QT or EXTERNAL_VERSION_QTWEBENGINE: check the source
+# patches in cmake/patches/qtwebengine-*.cmake (configure prints a reminder).
 set(EXTERNAL_VERSION_QTWEBENGINE 6.140.0)
 
 set(EXTERNAL_VERSION_GLEW 2.2.0)
