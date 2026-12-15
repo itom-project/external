@@ -227,7 +227,7 @@ returns to the number of cores.
 
 Before running itom, add the library directories of the externals to the library path:
 
-    source <build>/external/itom_external_env.sh        # Linux, macOS (DYLD_LIBRARY_PATH)
+    source <build>/external/itom_external_env.sh        # Linux, macOS (DYLD_FALLBACK_LIBRARY_PATH)
     call <build>\external\itom_external_env.bat         # Windows
 
 #### OpenCV video I/O ####
