@@ -95,6 +95,28 @@ macro(compile_python)
     set(Python_Configure_Command ${EXTERNAL_SOURCE_PREFIX}/python/configure
       --prefix=${PYTHON_INSTALL_DIR} --enable-optimizations --enable-shared
       LDFLAGS_NODIST=-Wl,-rpath,${PYTHON_INSTALL_DIR}/lib)
+    # macOS: the SDK has no OpenSSL headers and Homebrew's openssl@3 is keg-only (not
+    # linked into the Homebrew prefix). Without --with-openssl, the ssl module is
+    # missing and pip cannot download the packages (e.g. html5lib for QtWebEngine).
+    if(APPLE)
+      set(EXTERNAL_PYTHON_OPENSSL_ROOT "" CACHE PATH
+        "macOS: OpenSSL root directory for the Python build (default: Homebrew openssl@3)")
+      set(_python_openssl "${EXTERNAL_PYTHON_OPENSSL_ROOT}")
+      if(NOT _python_openssl)
+        find_program(EXTERNAL_BREW_EXECUTABLE brew)
+        if(EXTERNAL_BREW_EXECUTABLE)
+          execute_process(COMMAND ${EXTERNAL_BREW_EXECUTABLE} --prefix openssl@3
+            OUTPUT_VARIABLE _python_openssl OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        endif()
+      endif()
+      if(_python_openssl AND EXISTS "${_python_openssl}/include/openssl/ssl.h")
+        list(APPEND Python_Configure_Command --with-openssl=${_python_openssl})
+      else()
+        message(WARNING "Python: OpenSSL not found (brew install openssl@3 or set "
+          "EXTERNAL_PYTHON_OPENSSL_ROOT); Python is built without the ssl module.")
+      endif()
+      unset(_python_openssl)
+    endif()
     set(Python_Build_Command ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS})
     set(Python_Install_Command ${EXTERNAL_MAKE_EXECUTABLE} install)
     set(EXTERNAL_PYTHON_EXECUTABLE ${PYTHON_INSTALL_DIR}/bin/python3)

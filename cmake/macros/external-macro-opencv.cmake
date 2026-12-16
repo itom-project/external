@@ -99,8 +99,11 @@ macro(compile_opencv)
     list(APPEND EXTERNAL_ARGS_OPENCV
       -DWITH_FFMPEG:BOOL=ON
       -DWITH_GSTREAMER:BOOL=${EXTERNAL_WITH_GSTREAMER})
+    # GLib: gstreamer-1.0.pc requires glib-2.0 and gobject-2.0. If GLib is not a system
+    # package (always on macOS), it is built by glib-host and its pkg-config files must be
+    # found as well, otherwise OpenCV gets no include directories of GStreamer.
     set(OPENCV_ENV ${CMAKE_COMMAND} -E env
-      "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig:${EXTERNAL_INSTALL_DIR_GSTREAMER}/lib/pkgconfig")
+      "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig:${EXTERNAL_INSTALL_DIR_GSTREAMER}/lib/pkgconfig:${EXTERNAL_INSTALL_DIR_GLIB}/lib/pkgconfig")
   endif()
 
   ExternalProject_Add(

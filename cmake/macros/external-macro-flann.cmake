@@ -103,9 +103,27 @@ macro(compile_flann)
         ${EXTERNAL_INSTALL_DIR_FLANN}/bin
       DEPENDEES install
     )
+  elseif( APPLE )
+    # macOS: lz4 comes from Homebrew (/opt/homebrew/include), which Apple Clang does not
+    # search by default. PCL and itom include FLANN's headers, which include <lz4.h>:
+    # copy the headers into FLANN's install tree, as on Windows. The library itself
+    # stays in Homebrew (libflann_cpp references it there).
+    find_path(EXTERNAL_LZ4_INCLUDE_DIR lz4.h
+      HINTS /opt/homebrew/opt/lz4/include /usr/local/opt/lz4/include
+            /opt/homebrew/include /usr/local/include)
+    if(NOT EXTERNAL_LZ4_INCLUDE_DIR)
+      message(FATAL_ERROR "FLANN: lz4.h not found (brew install lz4).")
+    endif()
+    ExternalProject_Add_Step(${proj} copy-lz4
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${EXTERNAL_LZ4_INCLUDE_DIR}/lz4.h
+        ${EXTERNAL_LZ4_INCLUDE_DIR}/lz4hc.h
+        ${EXTERNAL_INSTALL_DIR_FLANN}/include
+      DEPENDEES install
+    )
   endif()
 
-  if(WIN32)
+  if(WIN32 OR APPLE)
     external_add_cleanup_step(${proj} copy-lz4)
   else()
     external_add_cleanup_step(${proj})

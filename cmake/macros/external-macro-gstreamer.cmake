@@ -119,10 +119,13 @@ macro(compile_gstreamer)
     -Dgst-plugins-good:rtp=enabled
     -Dgst-plugins-good:rtpmanager=enabled
     -Dgst-plugins-good:udp=enabled
-    -Dgst-plugins-good:v4l2=enabled
     -Dgst-plugins-good:videofilter=enabled
     -Dgst-plugins-good:y4m=enabled
   )
+  # Video4Linux2 (cameras) only exists on Linux
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND GSTREAMER_ARGS -Dgst-plugins-good:v4l2=enabled)
+  endif()
 
   # Dependencies (GLib, zlib) come from the system via pkg-config. Install directly
   # into the prefix with a plain lib/ directory, so that lib/pkgconfig is found by

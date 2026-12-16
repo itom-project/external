@@ -94,6 +94,19 @@ macro(compile_qt)
       message(STATUS "Qt: ignoring MSYS2 prefixes ${_qt_ignore_prefixes}")
     endif()
   endif()
+  # macOS with the Command Line Tools only (no Xcode): Qt stops with "Can't determine
+  # Xcode version", although qtbase and the other modules build with the Command Line
+  # Tools. Skip this check then. QtWebEngine still requires Xcode (Metal Toolchain).
+  if(APPLE)
+    execute_process(COMMAND xcodebuild -version
+      RESULT_VARIABLE _qt_xcodebuild_result OUTPUT_QUIET ERROR_QUIET)
+    if(NOT _qt_xcodebuild_result EQUAL 0)
+      message(STATUS "Qt: Xcode not found (Command Line Tools only), "
+        "QT_NO_XCODE_MIN_VERSION_CHECK=ON. QtWebEngine requires Xcode with the Metal Toolchain.")
+      list(APPEND QT_EXTRA_CMAKE_ARGS "-DQT_NO_XCODE_MIN_VERSION_CHECK=ON")
+    endif()
+    unset(_qt_xcodebuild_result)
+  endif()
   # Use the Python built by python-host (compile_python(), built before Qt): it has
   # the packages required by QtWebEngine (e.g. html5lib), and Chromium's build is
   # run with it as well.
@@ -134,6 +147,19 @@ macro(compile_qt)
   if(EXTERNAL_PYTHON_EXECUTABLE)
     get_filename_component(_qt_python_dir "${EXTERNAL_PYTHON_EXECUTABLE}" DIRECTORY)
     list(APPEND QT_WEBENGINE_JOBS_ENV --modify "PATH=path_list_prepend:${_qt_python_dir}")
+  endif()
+  # macOS: bison and flex of the system are too old for Chromium (bison 2.3). Homebrew's
+  # bison and flex are keg-only (not on PATH), so put their bin directories first.
+  if(APPLE)
+    foreach(_qt_keg IN ITEMS bison flex)
+      foreach(_qt_brew_prefix IN ITEMS /opt/homebrew /usr/local)
+        if(IS_DIRECTORY "${_qt_brew_prefix}/opt/${_qt_keg}/bin")
+          list(APPEND QT_WEBENGINE_JOBS_ENV
+            --modify "PATH=path_list_prepend:${_qt_brew_prefix}/opt/${_qt_keg}/bin")
+          break()
+        endif()
+      endforeach()
+    endforeach()
   endif()
   if(EXTERNAL_QT_SEPARATE_WEBENGINE)
     # QtWebEngine is not part of this build (built as qtwebengine-host below)
