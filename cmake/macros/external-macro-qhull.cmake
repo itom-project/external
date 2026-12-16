@@ -42,6 +42,14 @@ endmacro()
 #
 macro(compile_qhull)
   set(proj qhull-host)
+  # macOS: qhull uses LIB_INSTALL_DIR (default: the relative path "lib") as INSTALL_NAME_DIR,
+  # i.e. the install name would be "lib/libqhull_r.8.0.dylib" and all libraries linked
+  # against it (e.g. PCL) could not resolve it. An absolute path gives an absolute
+  # install name, as for the other externals.
+  set(_qhull_lib_install_dir "")
+  if(APPLE)
+    set(_qhull_lib_install_dir -DLIB_INSTALL_DIR:PATH=${EXTERNAL_INSTALL_DIR_QHULL}/lib)
+  endif()
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_QHULL}
@@ -65,6 +73,7 @@ macro(compile_qhull)
       -DBUILD_EXAMPLES:BOOL=OFF
       -DBUILD_PYTHON_BINDINGS:BOOL=OFF
       -DBUILD_MATLAB_BINDINGS:BOOL=OFF
+      ${_qhull_lib_install_dir}
   )
   external_add_cleanup_step(${proj})
   add_to_env(${EXTERNAL_INSTALL_NAME_QHULL}/lib)
