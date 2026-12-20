@@ -43,6 +43,5 @@ set(EXTERNAL_REPO_PCL https://github.com/PointCloudLibrary/pcl.git)
 # by script/fftw_generate_codelets.py (OCaml required).
 set(EXTERNAL_REPO_FFTW https://github.com/FFTW/fftw3.git)
 set(EXTERNAL_REPO_LIBUSB https://github.com/libusb/libusb-cmake.git)
-# Release Cycle of GeniCam probably related to Debian: So probably Month 04 and yearly Releases 3->2023, 4->2024 
+# Release Cycle of GeniCam probably related to Debian: So probably Month 04 and yearly Releases 3->2023, 4->2024
 set(EXTERNAL_REPO_GENICAM https://www.emva.org/wp-content/uploads/GenICam_Package_${EXTERNAL_VERSION_GENICAM}.zip)
-

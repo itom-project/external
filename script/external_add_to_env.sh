@@ -20,7 +20,7 @@ else
         then
             echo "Created File: $ICF"
             > "$ICF"
-            
+
     fi
 
     # Append Args to the file

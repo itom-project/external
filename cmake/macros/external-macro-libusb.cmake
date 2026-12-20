@@ -1,4 +1,4 @@
-# - itom software - 
+# - itom software -
 # URL: http://www.uni-stuttgart.de/ito
 # Copyright (C) 2023, Institut fuer Technische Optik (ITO),
 # Universitaet Stuttgart, Germany
@@ -44,7 +44,7 @@ endmacro()
 #
 macro(compile_libusb)
   set(proj libusb-host)
-  
+
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_LIBUSB}
@@ -71,5 +71,5 @@ macro(compile_libusb)
   external_add_cleanup_step(${proj})
   add_to_env(${EXTERNAL_INSTALL_NAME_LIBUSB}/lib)
   force_build(${proj})
-  
+
 endmacro()
