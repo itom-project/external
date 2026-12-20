@@ -1,4 +1,4 @@
-# - itom software - 
+# - itom software -
 # URL: http://www.uni-stuttgart.de/ito
 # Copyright (C) 2023, Institut fuer Technische Optik (ITO),
 # Universitaet Stuttgart, Germany
@@ -245,7 +245,7 @@ ExternalProject_Add(
     LOG_BUILD 1
     LOG_CONFIGURE 1
   )
-  
+
   external_add_cleanup_step(${proj})
   add_to_env(${EXTERNAL_INSTALL_NAME_BOOST}/lib)
 endmacro()

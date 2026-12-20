@@ -14,17 +14,17 @@
 #    Otherwise check if the output is evaluated by the calling CMake code. If so,
 #    check what the source file would have printed when called with the given arguments.
 # The HAVE_CMAKE_REQUIRE_LARGE_FILE_SUPPORT variable holds the build result for this TRY_RUN().
-# 
+#
 # Source file   : /source/vtk/build-vtkmodular-ios/CMakeFiles/CMakeTmp/src.cxx
 # Executable    : /source/vtk/build-vtkmodular-ios/CMakeFiles/cmTryCompileExec-CMAKE_REQUIRE_LARGE_FILE_SUPPORT
-# Run arguments : 
+# Run arguments :
 #    Called from: [1]	/source/vtk/vtkmodular/CMakeLists.txt
 
-SET( CMAKE_REQUIRE_LARGE_FILE_SUPPORT 
+SET( CMAKE_REQUIRE_LARGE_FILE_SUPPORT
      2
      CACHE STRING "Result from TRY_RUN" FORCE)
 
-SET( CMAKE_REQUIRE_LARGE_FILE_SUPPORT__TRYRUN_OUTPUT 
+SET( CMAKE_REQUIRE_LARGE_FILE_SUPPORT__TRYRUN_OUTPUT
      ""
      CACHE STRING "Output from TRY_RUN" FORCE)
 
@@ -34,14 +34,14 @@ SET( CMAKE_REQUIRE_LARGE_FILE_SUPPORT__TRYRUN_OUTPUT
 #    target platform. If so, set VTK_TYPE_CHAR_IS_SIGNED to
 #    the exit code (in many cases 0 for success), otherwise enter "FAILED_TO_RUN".
 # The VTK_TYPE_CHAR_IS_SIGNED_COMPILED variable holds the build result for this TRY_RUN().
-# 
+#
 # Source file   : /source/vtk/vtkmodular/CMake/vtkTestCharSignedness.cxx
 # Executable    : /source/vtk/build-vtkmodular-ios/CMakeFiles/cmTryCompileExec-VTK_TYPE_CHAR_IS_SIGNED
-# Run arguments : 
+# Run arguments :
 #    Called from: [2]	/source/vtk/vtkmodular/CMake/vtkTestTypes.cmake
 #                 [1]	/source/vtk/vtkmodular/CMakeLists.txt
 
-SET( VTK_TYPE_CHAR_IS_SIGNED 
+SET( VTK_TYPE_CHAR_IS_SIGNED
      1
      CACHE STRING "Result from TRY_RUN" FORCE)
 
@@ -51,14 +51,14 @@ SET( VTK_TYPE_CHAR_IS_SIGNED
 #    target platform. If so, set VTK_ANSI_STREAM_EOF_RESULT to
 #    the exit code (in many cases 0 for success), otherwise enter "FAILED_TO_RUN".
 # The VTK_ANSI_STREAM_EOF_COMPILED variable holds the build result for this TRY_RUN().
-# 
+#
 # Source file   : /source/vtk/build-vtkmodular-ios/CMake/vtkTestStreamEOF.cxx
 # Executable    : /source/vtk/build-vtkmodular-ios/CMakeFiles/cmTryCompileExec-VTK_ANSI_STREAM_EOF_RESULT
-# Run arguments : 
+# Run arguments :
 #    Called from: [2]	/source/vtk/vtkmodular/CMake/vtkTestStreamsLibrary.cmake
 #                 [1]	/source/vtk/vtkmodular/CMakeLists.txt
 
-SET( VTK_ANSI_STREAM_EOF_RESULT 
+SET( VTK_ANSI_STREAM_EOF_RESULT
      0
      CACHE STRING "Result from TRY_RUN" FORCE)
 
@@ -73,17 +73,17 @@ SET( VTK_ANSI_STREAM_EOF_RESULT
 #    Otherwise check if the output is evaluated by the calling CMake code. If so,
 #    check what the source file would have printed when called with the given arguments.
 # The KWSYS_LFS_WORKS_COMPILED variable holds the build result for this TRY_RUN().
-# 
+#
 # Source file   : /source/vtk/vtkmodular/Utilities/kwsys/kwsysPlatformTestsCXX.cxx
 # Executable    : /source/vtk/build-vtkmodular-ios/CMakeFiles/cmTryCompileExec-KWSYS_LFS_WORKS
-# Run arguments : 
+# Run arguments :
 #    Called from: [1]	/source/vtk/vtkmodular/Utilities/kwsys/CMakeLists.txt
 
-SET( KWSYS_LFS_WORKS 
+SET( KWSYS_LFS_WORKS
      2
      CACHE STRING "Result from TRY_RUN" FORCE)
 
-SET( KWSYS_LFS_WORKS__TRYRUN_OUTPUT 
+SET( KWSYS_LFS_WORKS__TRYRUN_OUTPUT
      ""
      CACHE STRING "Output from TRY_RUN" FORCE)
 
@@ -98,17 +98,16 @@ SET( KWSYS_LFS_WORKS__TRYRUN_OUTPUT
 #    Otherwise check if the output is evaluated by the calling CMake code. If so,
 #    check what the source file would have printed when called with the given arguments.
 # The KWSYS_CHAR_IS_SIGNED_COMPILED variable holds the build result for this TRY_RUN().
-# 
+#
 # Source file   : /source/vtk/vtkmodular/Utilities/kwsys/kwsysPlatformTestsCXX.cxx
 # Executable    : /source/vtk/build-vtkmodular-ios/CMakeFiles/cmTryCompileExec-KWSYS_CHAR_IS_SIGNED
-# Run arguments : 
+# Run arguments :
 #    Called from: [1]	/source/vtk/vtkmodular/Utilities/kwsys/CMakeLists.txt
 
-SET( KWSYS_CHAR_IS_SIGNED 
+SET( KWSYS_CHAR_IS_SIGNED
      0
      CACHE STRING "Result from TRY_RUN" FORCE)
 
-SET( KWSYS_CHAR_IS_SIGNED__TRYRUN_OUTPUT 
+SET( KWSYS_CHAR_IS_SIGNED__TRYRUN_OUTPUT
      ""
      CACHE STRING "Output from TRY_RUN" FORCE)
-
