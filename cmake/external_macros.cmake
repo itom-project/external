@@ -52,7 +52,7 @@ endmacro()
 function(external_write_env_script)
   if(WIN32)
     # <pkg>/*.dll (Python), <pkg>/bin, <pkg>/lib (Boost), <pkg>/x64/vcNN/bin (OpenCV),
-    # <pkg>/bin/<platform> (GenICam), as for itom.bat in itom/Qitom/CMakeLists.txt
+    # <pkg>/bin/<platform> (GenICam), as in itom/Qitom/CMakeLists.txt
     file(GLOB _libs
       "${EXTERNAL_INSTALL_PREFIX}/*/*.dll"
       "${EXTERNAL_INSTALL_PREFIX}/*/bin/*.dll"
