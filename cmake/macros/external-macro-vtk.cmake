@@ -45,6 +45,22 @@ macro(compile_vtk)
   set(proj vtk-host)
   #get_try_run_results_file(${proj})
   #message(STATUS "try_run_results_file: ${try_run_results_file}")
+  set(_vtk_args
+    ${EXTERNAL_CMAKE_COMMON_ARGS}
+    -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_VTK}
+    #-DBUILD_SHARED_LIBS:BOOL=OFF
+    -DBUILD_SHARED_LIBS:BOOL=ON
+    -DBUILD_TESTING:BOOL=OFF
+    #-DVTK_USE_CUDA:BOOL=ON
+    # VTK 9 module system: GUISupportQt (QVTKOpenGLNativeWidget) is needed by
+    # itom's vtk3dVisualizer and PCL's visualization with Qt.
+    -DVTK_QT_VERSION:STRING=6
+    -DVTK_GROUP_ENABLE_Qt:STRING=YES
+    # Qt Quick integration is not used by itom (and Qt Quick may not be built)
+    -DVTK_MODULE_ENABLE_VTK_GUISupportQtQuick:STRING=NO
+    ${VTK_MODULE_DEFAULTS}
+    #-C ${try_run_results_file}
+  )
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_VTK}
@@ -64,23 +80,17 @@ macro(compile_vtk)
       # list valued: must go through the cache args to survive the ';'
       -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
     CMAKE_ARGS
-      ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_VTK}
-      #-DBUILD_SHARED_LIBS:BOOL=OFF
-      -DBUILD_SHARED_LIBS:BOOL=ON
-      -DBUILD_TESTING:BOOL=OFF
-      #-DVTK_USE_CUDA:BOOL=ON
-      # VTK 9 module system: GUISupportQt (QVTKOpenGLNativeWidget) is needed by
-      # itom's vtk3dVisualizer and PCL's visualization with Qt.
-      -DVTK_QT_VERSION:STRING=6
-      -DVTK_GROUP_ENABLE_Qt:STRING=YES
-      # Qt Quick integration is not used by itom (and Qt Quick may not be built)
-      -DVTK_MODULE_ENABLE_VTK_GUISupportQtQuick:STRING=NO
-      ${VTK_MODULE_DEFAULTS}
-      #-C ${try_run_results_file}
+      ${_vtk_args}
     #INSTALL_COMMAND make install
   )
-  external_add_cleanup_step(${proj})
+  # Windows: Debug libraries for Debug builds of itom (e.g. vtk3dVisualizer)
+  external_add_debug_steps(${proj} ${EXTERNAL_SOURCE_PREFIX}/vtk ${_vtk_args})
+  if(EXTERNAL_BUILD_DEBUG_LIBS)
+    external_add_cleanup_step(${proj} install-debug)
+  else()
+    external_add_cleanup_step(${proj})
+  endif()
   add_to_env(${EXTERNAL_INSTALL_NAME_VTK}/lib)
   force_build(${proj})
+  unset(_vtk_args)
 endmacro()

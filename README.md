@@ -19,6 +19,14 @@ The installed externals do not belong to a build directory: all build directorie
 (`BUILD_ITOM_EXTERNAL=OFF`). On Linux, the libraries find each other relative to
 their own location (`$ORIGIN`), so the directory can be moved.
 
+On Windows, Boost, VTK and PCL are installed in Release and Debug, since Debug builds of
+itom need the Debug libraries (otherwise, the designer plugin vtk3dVisualizer crashes in
+Debug). Installations without the Debug libraries are still accepted. To add them, delete
+the folders `boost-*`, `qhull-*`, `vtk-*` and `pcl-*` in `3rdParty/<platform>` and, if the
+externals were built in this build directory before, the folders `boost-host`, `qhull-host`,
+`vtk-host` and `pcl-host` in `<build>/external/Stamp/<platform>`. Then configure and build
+the externals again.
+
 Downloads and sources are shared between platforms, build and install directories are
 separated per platform (in preparation for cross compilation):
 
@@ -315,8 +323,8 @@ systems:
 | Qt                    | `configure.bat` → CMake ¹         | Ninja (VS bundle)            | MSVC             |
 | QtWebEngine           | `qt-configure-module.bat`         |                              |                  |
 |                       | → CMake + Chromium's GN ¹         | Ninja (VS bundle)            | MSVC             |
-| VTK                   | CMake                             | VS2026 / MSBuild             | MSVC             |
-| PCL                   | CMake                             | VS2026 / MSBuild             | MSVC             |
+| VTK                   | CMake (Release + Debug)           | VS2026 / MSBuild             | MSVC             |
+| PCL                   | CMake (Release + Debug)           | VS2026 / MSBuild             | MSVC             |
 | OpenCV                | CMake                             | VS2026 / MSBuild             | MSVC             |
 | FLANN                 | CMake (lz4 from vcpkg ³)          | VS2026 / MSBuild             | MSVC             |
 | GLEW                  | CMake                             | VS2026 / MSBuild             | MSVC             |
@@ -325,7 +333,7 @@ systems:
 | libusb                | CMake                             | VS2026 / MSBuild             | MSVC             |
 | libptp2               | CMake (Release + Debug)           | VS2026 / MSBuild             | MSVC             |
 | Eigen                 | CMake (header only)               | VS2026 / MSBuild             | –                |
-| Boost                 | `bootstrap.bat` + b2              | b2                           | MSVC ²           |
+| Boost                 | `bootstrap.bat` + b2 (Rel. + Deb.)| b2                           | MSVC ²           |
 | Python                | `PCbuild\build.bat` ¹             | MSBuild                      | MSVC ²           |
 | vcpkg packages ³      | `vcpkg install` ¹                 | CMake + Ninja (VS bundled)   | MSVC             |
 | GenICam ⁴             | prebuilt binaries, only extracted | –                            | prebuilt (VC142) |

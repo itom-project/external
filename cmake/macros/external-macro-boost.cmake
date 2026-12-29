@@ -112,6 +112,11 @@ macro(compile_boost)
     set(BOOST_VARIANT "release")
   endif()
 
+  # Windows: Debug builds of PCL and itom need the Debug libraries (mt-gd), too.
+  if(EXTERNAL_BUILD_DEBUG_LIBS)
+    set(BOOST_VARIANT "debug,release")
+  endif()
+
   if( WIN32 )
     # Define your Python paths
     set(PYTHON_ROOT "C:/Python/Python313")

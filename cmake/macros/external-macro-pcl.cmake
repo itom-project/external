@@ -54,6 +54,39 @@ macro(compile_pcl)
   if(APPLE)
     list(APPEND PCL_PLATFORM_ARGS -DUSE_HOMEBREW_FALLBACK:BOOL=OFF)
   endif()
+  set(_pcl_args
+    ${EXTERNAL_CMAKE_COMMON_ARGS}
+    -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_PCL}
+    #-DBUILD_SHARED_LIBS:BOOL=OFF
+    -DBUILD_SHARED_LIBS:BOOL=ON
+    #-DPCL_SHARED_LIBS:BOOL=OFF
+    -DPCL_SHARED_LIBS:BOOL=ON
+    #-DVTK_DIR=${EXTERNAL_INSTALL_DIR_VTK}/
+    -DFLANN_ROOT=${EXTERNAL_INSTALL_DIR_FLANN}
+    #-DFLANN_INCLUDE_DIR=${EXTERNAL_INSTALL_DIR_FLANN}/include
+    #-DFLANN_LIBRARY=${EXTERNAL_INSTALL_DIR_FLANN}/lib/libflann_cpp_s.a
+    -DBOOST_ROOT=${EXTERNAL_INSTALL_DIR_BOOST}
+    -DBoost_ROOT=${EXTERNAL_INSTALL_DIR_BOOST}
+    -DPCL_BUILD_WITH_BOOST_DYNAMIC_LINKING_WIN32:BOOL=ON
+    -DVTK_ROOT=${EXTERNAL_INSTALL_DIR_VTK}
+    -DWITH_CUDA:BOOL=OFF
+    # outofcore unconditionally links Boost::system, which no longer exists
+    # as a buildable/linkable Boost component (boost::system is header-only
+    # since Boost 1.69); itom has no use for out-of-core octree storage.
+    -DBUILD_outofcore:BOOL=OFF
+    -DWITH_PCAP:BOOL=OFF
+    -DWITH_OPENGL:BOOL=ON
+    -DWITH_OPENMP:BOOL=ON
+    -DWITH_OPENNI:BOOL=OFF
+    -DWITH_OPENNI2:BOOL=OFF
+    #-DPCAP_INCLUDE_DIR:PATH=${EXTERNAL_INSTALL_DIR_PCAP}/include
+    #-DPCAP_LIBRARY:PATH=${EXTERNAL_INSTALL_DIR_PCAP}/lib
+    # glew-host is not built; qhull is found via QHULL_ROOT / CMAKE_PREFIX_PATH
+    -DQHULL_ROOT:PATH=${EXTERNAL_INSTALL_DIR_QHULL}
+    -DWITH_QT:STRING=QT6
+    ${PCL_PLATFORM_ARGS}
+    #-C ${try_run_results_file}
+  )
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_PCL}
@@ -74,42 +107,19 @@ macro(compile_pcl)
       # Contains the install trees of eigen, flann, boost, qhull, vtk and qt.
       -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
     CMAKE_ARGS
-      ${EXTERNAL_CMAKE_COMMON_ARGS}
-      -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_PCL}
-      #-DBUILD_SHARED_LIBS:BOOL=OFF
-      -DBUILD_SHARED_LIBS:BOOL=ON
-      #-DPCL_SHARED_LIBS:BOOL=OFF
-      -DPCL_SHARED_LIBS:BOOL=ON
-      #-DVTK_DIR=${EXTERNAL_INSTALL_DIR_VTK}/
-      -DFLANN_ROOT=${EXTERNAL_INSTALL_DIR_FLANN}
-      #-DFLANN_INCLUDE_DIR=${EXTERNAL_INSTALL_DIR_FLANN}/include
-      #-DFLANN_LIBRARY=${EXTERNAL_INSTALL_DIR_FLANN}/lib/libflann_cpp_s.a
-      -DBOOST_ROOT=${EXTERNAL_INSTALL_DIR_BOOST}
-      -DBoost_ROOT=${EXTERNAL_INSTALL_DIR_BOOST}
-      -DPCL_BUILD_WITH_BOOST_DYNAMIC_LINKING_WIN32:BOOL=ON
-      -DVTK_ROOT=${EXTERNAL_INSTALL_DIR_VTK}
-      -DWITH_CUDA:BOOL=OFF
-      # outofcore unconditionally links Boost::system, which no longer exists
-      # as a buildable/linkable Boost component (boost::system is header-only
-      # since Boost 1.69); itom has no use for out-of-core octree storage.
-      -DBUILD_outofcore:BOOL=OFF
-      -DWITH_PCAP:BOOL=OFF
-      -DWITH_OPENGL:BOOL=ON
-      -DWITH_OPENMP:BOOL=ON
-      -DWITH_OPENNI:BOOL=OFF
-      -DWITH_OPENNI2:BOOL=OFF
-      #-DPCAP_INCLUDE_DIR:PATH=${EXTERNAL_INSTALL_DIR_PCAP}/include
-      #-DPCAP_LIBRARY:PATH=${EXTERNAL_INSTALL_DIR_PCAP}/lib
-      # glew-host is not built; qhull is found via QHULL_ROOT / CMAKE_PREFIX_PATH
-      -DQHULL_ROOT:PATH=${EXTERNAL_INSTALL_DIR_QHULL}
-      -DWITH_QT:STRING=QT6
-      ${PCL_PLATFORM_ARGS}
-      #-C ${try_run_results_file}
+      ${_pcl_args}
   )
   # Note (Windows): the lz4 headers that FLANN's headers include are copied
   # into FLANN's install tree by compile_flann().
 
-  external_add_cleanup_step(${proj})
+  # Windows: Debug libraries for Debug builds of itom (e.g. vtk3dVisualizer)
+  external_add_debug_steps(${proj} ${EXTERNAL_SOURCE_PREFIX}/pcl ${_pcl_args})
+  if(EXTERNAL_BUILD_DEBUG_LIBS)
+    external_add_cleanup_step(${proj} install-debug)
+  else()
+    external_add_cleanup_step(${proj})
+  endif()
   add_to_env(${EXTERNAL_INSTALL_NAME_PCL}/lib)
   force_build(${proj})
+  unset(_pcl_args)
 endmacro()

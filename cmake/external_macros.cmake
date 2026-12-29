@@ -247,6 +247,61 @@ function(external_add_cleanup_step proj)
   )
 endfunction()
 
+# external_add_debug_steps(<proj> <source dir> <CMake arguments>...)
+#
+# Windows (MSVC): Debug builds of itom and its plugins need the Debug libraries of C++
+# externals, which use the Debug C runtime (other layout of e.g. std::string) and the Debug
+# libraries of Qt. This function adds the steps configure-debug, build-debug and
+# install-debug to the CMake based external project <proj>. They build the Debug
+# configuration in the subdirectory 'debug' of its build directory and install it into the
+# same prefix as the Release configuration. The Debug libraries have the suffix 'd'.
+# Nothing is done on other platforms or if the externals are built in Debug only.
+#
+# external_add_cleanup_step(<proj> install-debug) has to be called if
+# EXTERNAL_BUILD_DEBUG_LIBS is TRUE, otherwise external_add_cleanup_step(<proj>).
+if(WIN32 AND NOT EXTERNAL_BUILD_TYPE STREQUAL "Debug")
+  set(EXTERNAL_BUILD_DEBUG_LIBS TRUE)
+else()
+  set(EXTERNAL_BUILD_DEBUG_LIBS FALSE)
+endif()
+
+function(external_add_debug_steps proj source_dir)
+  if(NOT EXTERNAL_BUILD_DEBUG_LIBS)
+    return()
+  endif()
+  set(_generator -G ${CMAKE_GENERATOR})
+  if(CMAKE_GENERATOR_PLATFORM)
+    list(APPEND _generator -A ${CMAKE_GENERATOR_PLATFORM})
+  endif()
+  if(CMAKE_GENERATOR_TOOLSET)
+    list(APPEND _generator -T ${CMAKE_GENERATOR_TOOLSET})
+  endif()
+  set(_debug_dir ${EXTERNAL_BUILD_PREFIX}/${proj}/debug)
+  # CMAKE_PREFIX_PATH is a list: an initial cache file preserves the ';'
+  set(_cache_file ${CMAKE_BINARY_DIR}/external/${proj}-debug-cache.cmake)
+  file(WRITE ${_cache_file}
+    "set(CMAKE_PREFIX_PATH \"${CMAKE_PREFIX_PATH}\" CACHE STRING \"\" FORCE)\n")
+  ExternalProject_Add_Step(${proj} configure-debug
+    COMMAND ${CMAKE_COMMAND} ${_generator} -C ${_cache_file} ${ARGN}
+            -DCMAKE_BUILD_TYPE:STRING=Debug
+            -DCMAKE_DEBUG_POSTFIX:STRING=d
+            -S ${source_dir} -B ${_debug_dir}
+    DEPENDEES install
+    USES_TERMINAL 1
+  )
+  ExternalProject_Add_Step(${proj} build-debug
+    COMMAND ${CMAKE_COMMAND} --build ${_debug_dir} --config Debug
+            --parallel ${EXTERNAL_PARALLEL_JOBS}
+    DEPENDEES configure-debug
+    USES_TERMINAL 1
+  )
+  ExternalProject_Add_Step(${proj} install-debug
+    COMMAND ${CMAKE_COMMAND} --install ${_debug_dir} --config Debug
+    DEPENDEES build-debug
+    USES_TERMINAL 1
+  )
+endfunction()
+
 # Off by default: all externals are pinned to release tags, so a finished project
 # must not be built and installed again on every build.
 option(EXTERNAL_FORCE_BUILD
