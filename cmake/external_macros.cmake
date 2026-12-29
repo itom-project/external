@@ -356,6 +356,7 @@ include(macros/external-macro-pcl)
 
 include(macros/external-macro-python)
 include(macros/external-macro-libusb)
+include(macros/external-macro-libptp2)
 include(macros/external-macro-genicam)
 
 # macro to find programs on the host OS

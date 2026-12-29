@@ -62,6 +62,7 @@ if(WIN32 AND EXTERNAL_WITH_GSTREAMER)
 endif()
 option(EXTERNAL_WITH_GLEW "Find or build GLEW (OpenGL extension loader, e.g. for the dispWindow plugin)." ON)
 option(EXTERNAL_WITH_FFTW "Build FFTW (GPL, only used by plugins, e.g. FFTWfilters and WavePropagationMethods; not part of the itom packages)." ON)
+option(EXTERNAL_WITH_LIBPTP2 "Build libptp2 (GPL, only used by the plugin DslrRemote2)." ON)
 
 # MSYS2 is not needed by any external. If it is installed anyway, its MinGW-built
 # headers/libs (e.g. a pacman-installed boost/zlib) are ABI-incompatible with the
@@ -313,6 +314,21 @@ else()
     message(STATUS "FFTW: disabled (EXTERNAL_WITH_FFTW=OFF)")
 endif()
 
+# libptp2 (Windows: Release and Debug library, see external-macro-libptp2.cmake)
+if(EXTERNAL_WITH_LIBPTP2)
+    if(EXISTS "${EXTERNAL_INSTALL_DIR_LIBPTP2}/lib/cmake/libptp2/libptp2Config.cmake"
+       AND (NOT WIN32 OR EXISTS "${EXTERNAL_INSTALL_DIR_LIBPTP2}/lib/libptp2d.lib"))
+        message(STATUS "libptp2 v${EXTERNAL_VERSION_LIBPTP2}: yes")
+    else()
+        message(STATUS "libptp2 v${EXTERNAL_VERSION_LIBPTP2}: no")
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        fetch_libptp2()
+        compile_libptp2()
+    endif()
+else()
+    message(STATUS "libptp2: disabled (EXTERNAL_WITH_LIBPTP2=OFF)")
+endif()
+
 find_package(OpenCV ${EXTERNAL_VERSION_OPENCV} QUIET)
 # Windows: OpenCV is only complete with the Debug libraries as well (built by the
 # build-debug/install-debug steps of opencv-host, see external-macro-opencv.cmake).
@@ -430,7 +446,7 @@ if(EXTERNAL_DEPENDENCY_AFTER_QT)
     # python-host is not in this list: it is built before Qt (Qt depends on it).
     foreach(_ep IN ITEMS libusb-host genicam-host ffmpeg-host vcpkg-host
             gstreamer-host opencv-host eigen-host boost-host flann-host qhull-host
-            glew-host fftw-host glib-host pcap-host)
+            glew-host fftw-host libptp2-host glib-host pcap-host)
         if(TARGET ${_ep})
             add_dependencies(${_ep} ${EXTERNAL_DEPENDENCY_AFTER_QT})
         endif()

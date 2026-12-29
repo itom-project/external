@@ -69,3 +69,8 @@ set(EXTERNAL_HASH_GENICAM e74b8d982c3e7697399b03c254b6e8c596eddf0279959eba7de187
 set(EXTERNAL_VERSION_LIBUSB 1.0.30)
 set(EXTERNAL_REVISION_LIBUSB_CMAKE 0)
 set(EXTERNAL_TAG_LIBUSB v${EXTERNAL_VERSION_LIBUSB}-${EXTERNAL_REVISION_LIBUSB_CMAKE})
+
+# libptp2: the git repository of the author has no tags, 1.2.0 is the commit
+# "libptp2 1.2.0 released". Changing it: check cmake/patches/libptp2.
+set(EXTERNAL_VERSION_LIBPTP2 1.2.0)
+set(EXTERNAL_TAG_LIBPTP2 44e8ca65d8d47e9707f83e82abb5ece6f9018123)
