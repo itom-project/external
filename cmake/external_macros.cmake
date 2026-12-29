@@ -233,6 +233,10 @@ function(external_add_cleanup_step proj)
   if(NOT BINARY_DIR STREQUAL SOURCE_DIR)
     list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${BINARY_DIR}")
   endif()
+  # Debug build directory of external_add_debug_steps
+  if("install-debug" IN_LIST ARGN)
+    list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${EXTERNAL_BUILD_PREFIX}/${proj}-d")
+  endif()
   if(EXTERNAL_CLEAN_BUILD GREATER_EQUAL 3)
     list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${SOURCE_DIR}")
   endif()
@@ -253,7 +257,7 @@ endfunction()
 # externals, which use the Debug C runtime (other layout of e.g. std::string) and the Debug
 # libraries of Qt. This function adds the steps configure-debug, build-debug and
 # install-debug to the CMake based external project <proj>. They build the Debug
-# configuration in the subdirectory 'debug' of its build directory and install it into the
+# configuration in the directory '<proj>-d' next to its build directory and install it into the
 # same prefix as the Release configuration. The Debug libraries have the suffix 'd'.
 # Nothing is done on other platforms or if the externals are built in Debug only.
 #
@@ -276,7 +280,9 @@ function(external_add_debug_steps proj source_dir)
   if(CMAKE_GENERATOR_TOOLSET)
     list(APPEND _generator -T ${CMAKE_GENERATOR_TOOLSET})
   endif()
-  set(_debug_dir ${EXTERNAL_BUILD_PREFIX}/${proj}/debug)
+  # next to the Release build directory, not in its subdirectory 'debug': the paths of
+  # MSBuild (e.g. *.tlog) must not get longer than in the Release build (MAX_PATH)
+  set(_debug_dir ${EXTERNAL_BUILD_PREFIX}/${proj}-d)
   # CMAKE_PREFIX_PATH is a list: an initial cache file preserves the ';'
   set(_cache_file ${CMAKE_BINARY_DIR}/external/${proj}-debug-cache.cmake)
   file(WRITE ${_cache_file}
