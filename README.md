@@ -1,7 +1,7 @@
-# itom-external: dependencies of itom v1.3.0 #
+# itom-external: dependencies of itom v1.4.0 #
 
 This commit documents the versions of the external dependencies of the **itom** release
-v1.3.0 (2014-10-08). They are defined in `cmake/external_versions.cmake`.
+v1.4.0 (2015-02-17). They are defined in `cmake/external_versions.cmake`.
 
 The release was compiled with Visual Studio 2010 (vc100). The versions apply to the Windows
 x64 setup.
@@ -22,7 +22,7 @@ x64 setup.
 
 Source of the version:
 
-* setup: read from the files of the released setup of itom v1.3.0
+* setup: read from the files of the released setup of itom v1.4.0
 * kit: taken from `PCL-1.6.0-AllInOne-msvc2010-win64`, which was used to compile the release
 
 This commit does not contain a superbuild: the CMake files of the current externals
