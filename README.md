@@ -271,11 +271,10 @@ another version.
 
 - The download is only done if `3rdParty/<platform>` does not exist or is empty; installed
   externals are never overwritten. Delete or rename the folder to download them again.
-- Prebuilt externals are published for Windows 11 x64 (`Win11x64`) and macOS 14.4 or
-  newer, arm64 and x86_64 (`macOS14universal`). Archives for Linux (e.g. Ubuntu 26.04
-  x86_64, `Ubuntu2604`) are created in the same way (see
-  [Prebuilt externals on Ubuntu](#prebuilt-externals-on-ubuntu)). On Linux, the platform
-  name contains the distribution and its version, so the archive is only used on the same
+- Prebuilt externals are published for Windows 11 x64 (`Win11x64`), Ubuntu 26.04 x86_64
+  (`Ubuntu2604`, see [Prebuilt externals on Ubuntu](#prebuilt-externals-on-ubuntu)) and
+  macOS 14.4 or newer, arm64 and x86_64 (`macOS14universal`). On Linux, the platform name
+  contains the distribution and its version, so the archive is only used on the same
   release (e.g. not on Ubuntu 24.04 or Debian).
 - If no archive exists (e.g. on another Linux distribution or for a tag without prebuilt
   externals) or the download fails, the externals are built as before.
@@ -520,8 +519,9 @@ so that it does not contain externals of a Debug build:
     cmake --build build_release --target external_export
 
 The archive and its `.sha256` file (in `build_release/3rdParty`) are uploaded as assets of
-the GitHub release `<tag>`. The build log of `external_export` lists the Ubuntu packages of
-the system libraries that the externals need at runtime. They are part of the
+the GitHub release `<tag>` (`v5.0.0-dev`: about 430 MB, XZ packing takes about 15
+minutes). The build log of `external_export` lists the Ubuntu packages of the system
+libraries that the externals need at runtime. They are part of the
 [required packages](#required-packages) (as dependencies of the `-dev` packages), which are
 also needed to build itom with the downloaded externals.
 

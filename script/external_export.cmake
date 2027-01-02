@@ -25,8 +25,6 @@
 #   -DCHECK_ELF=OFF                  Linux: do not check the ELF files (default ON)
 #   -DCOMPRESSION=XZ|Zstd|GZip|None  compression (default XZ: the smallest archive)
 #   -DCOMPRESSION_LEVEL=<0..9>       compression level (default 9)
-#   -DTHREADS=<n>                    compression threads, 0: all cores (default 0,
-#                                    CMake >= 3.30, otherwise single threaded)
 #
 # GitHub accepts files up to 2 GiB as release assets; a larger archive is reported.
 
@@ -38,9 +36,6 @@ if(_EXTERNAL_EXPORT_PACK)
   set(_args FORMAT paxr)
   if(NOT COMPRESSION STREQUAL "None")
     list(APPEND _args COMPRESSION ${COMPRESSION} COMPRESSION_LEVEL ${COMPRESSION_LEVEL})
-  endif()
-  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.30)
-    list(APPEND _args THREADS ${THREADS})
   endif()
   file(ARCHIVE_CREATE OUTPUT "${ARCHIVE}" PATHS "${PLATFORM}" ${_args})
   return()
@@ -61,9 +56,6 @@ if(NOT COMPRESSION)
 endif()
 if(NOT DEFINED COMPRESSION_LEVEL)
   set(COMPRESSION_LEVEL 9)
-endif()
-if(NOT DEFINED THREADS)
-  set(THREADS 0)
 endif()
 set(_extensions XZ ".tar.xz" Zstd ".tar.zst" GZip ".tar.gz" None ".tar")
 list(FIND _extensions "${COMPRESSION}" _index)
@@ -140,7 +132,7 @@ string(TIMESTAMP _start "%s")
 execute_process(
   COMMAND ${CMAKE_COMMAND} -D_EXTERNAL_EXPORT_PACK=ON -DPLATFORM=${_platform}
     -DARCHIVE=${ARCHIVE} -DCOMPRESSION=${COMPRESSION}
-    -DCOMPRESSION_LEVEL=${COMPRESSION_LEVEL} -DTHREADS=${THREADS}
+    -DCOMPRESSION_LEVEL=${COMPRESSION_LEVEL}
     -P ${CMAKE_CURRENT_LIST_FILE}
   WORKING_DIRECTORY "${_parent}"
   RESULT_VARIABLE _result)
