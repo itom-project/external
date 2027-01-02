@@ -55,6 +55,7 @@ if(POLICY CMP0167)
 endif()
 
 option(EXTERNAL_WITH_GSTREAMER "Find or build GStreamer (requires meson and ninja) and enable it in OpenCV (Linux/macOS only)." ON)
+option(EXTERNAL_FFMPEG_GPL "Linux: build FFmpeg under the GPL with the H.264/H.265 encoders x264 and x265 (requires libx264-dev, libx265-dev, libnuma-dev; default: LGPL without them). Ignored on macOS and with EXTERNAL_EXPORT." OFF)
 # Windows: FFmpeg, GStreamer and GLib (only needed by GStreamer) are not used. OpenCV's video I/O uses Media
 # Foundation and DirectShow there (see external-macro-opencv.cmake).
 if(WIN32 AND EXTERNAL_WITH_GSTREAMER)
@@ -268,11 +269,52 @@ message(STATUS "CMAKE_SYSTEM_INCLUDE_PATH: ${CMAKE_SYSTEM_INCLUDE_PATH}")
 message(STATUS "CMAKE_INCLUDE_PATH: ${CMAKE_INCLUDE_PATH}")
 
 # FFmpeg: video backend of OpenCV on Linux/macOS; not used on Windows.
+# License (see external-macro-ffmpeg.cmake): LGPL, or GPL with x264/x265 on Linux with
+# EXTERNAL_FFMPEG_GPL. The externals of EXTERNAL_EXPORT are always LGPL.
+set(EXTERNAL_FFMPEG_LICENSE LGPL)
+if(EXTERNAL_FFMPEG_GPL)
+    if(APPLE OR EXTERNAL_EXPORT)
+        message(WARNING "EXTERNAL_FFMPEG_GPL is ignored on macOS and with EXTERNAL_EXPORT: FFmpeg is built under the LGPL.")
+    else()
+        set(EXTERNAL_FFMPEG_LICENSE GPL)
+    endif()
+endif()
 if(WIN32)
     message(STATUS "FFmpeg: not used on Windows")
 else()
     find_package(FFMPEG ${EXTERNAL_VERSION_FFMPEG} COMPONENTS ${EXTERNAL_FFMPEG_FIND_COMPONENTS} QUIET)
-    if(NOT FFMPEG_FOUND)
+    # An installed FFmpeg of the externals with another license (e.g. of an older build with
+    # --enable-nonfree) is built again; libavutil contains its license as text. OpenCV is
+    # not rebuilt: the library names and the interface of FFmpeg do not change.
+    set(_ffmpeg_rebuild_license FALSE)
+    file(GLOB _ffmpeg_avutil
+        "${EXTERNAL_INSTALL_DIR_FFMPEG}/lib/libavutil.so.*"
+        "${EXTERNAL_INSTALL_DIR_FFMPEG}/lib/libavutil.*.dylib")
+    if(FFMPEG_FOUND AND _ffmpeg_avutil)
+        list(GET _ffmpeg_avutil 0 _ffmpeg_avutil)
+        file(STRINGS "${_ffmpeg_avutil}" _ffmpeg_license REGEX "libavutil license: " LIMIT_COUNT 1)
+        string(REGEX REPLACE ".*libavutil license: " "" _ffmpeg_license "${_ffmpeg_license}")
+        if(_ffmpeg_license MATCHES "^LGPL")
+            set(_ffmpeg_installed_license LGPL)
+        elseif(_ffmpeg_license MATCHES "^GPL")
+            set(_ffmpeg_installed_license GPL)
+        else()
+            set(_ffmpeg_installed_license "${_ffmpeg_license}")
+        endif()
+        if(NOT _ffmpeg_installed_license STREQUAL EXTERNAL_FFMPEG_LICENSE)
+            message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: installed with the license '${_ffmpeg_license}', built again (${EXTERNAL_FFMPEG_LICENSE})")
+            set(_ffmpeg_rebuild_license TRUE)
+        endif()
+        unset(_ffmpeg_license)
+        unset(_ffmpeg_installed_license)
+    endif()
+    unset(_ffmpeg_avutil)
+    if(_ffmpeg_rebuild_license)
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        set(EXTERNAL_DEPENDENCY_OPENCV ${EXTERNAL_DEPENDENCY_OPENCV} ffmpeg-host)
+        fetch_ffmpeg()
+        compile_ffmpeg()
+    elseif(NOT FFMPEG_FOUND)
         message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: no")
         set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
         set(EXTERNAL_REBUILD_OPENCV ON)
@@ -280,8 +322,9 @@ else()
         fetch_ffmpeg()
         compile_ffmpeg()
     else()
-        message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: yes")
+        message(STATUS "FFmpeg v${EXTERNAL_VERSION_FFMPEG}: yes (${EXTERNAL_FFMPEG_LICENSE})")
     endif()
+    unset(_ffmpeg_rebuild_license)
 endif()
 
 

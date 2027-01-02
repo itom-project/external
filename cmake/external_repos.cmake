@@ -42,7 +42,7 @@ set(EXTERNAL_REPO_PCL https://github.com/PointCloudLibrary/pcl.git)
 # FFTW: the git repository does not contain the generated codelets, they are generated
 # by script/fftw_generate_codelets.py (OCaml required).
 set(EXTERNAL_REPO_FFTW https://github.com/FFTW/fftw3.git)
-# Linux: OCaml tools for the generation of the FFTW codelets (external-macro-ocaml.cmake)
+# Linux, macOS: OCaml tools for the generation of the FFTW codelets (external-macro-ocaml.cmake)
 set(EXTERNAL_REPO_OCAML https://github.com/ocaml/ocaml.git)
 set(EXTERNAL_REPO_OCAMLFIND https://github.com/ocaml/ocamlfind.git)
 set(EXTERNAL_REPO_OCAMLBUILD https://github.com/ocaml/ocamlbuild.git)

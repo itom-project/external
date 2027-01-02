@@ -19,14 +19,15 @@
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
 #
-# OCaml build tools (Linux)
+# OCaml build tools (Linux, macOS)
 #
 # FFTW generates its codelets with the OCaml program genfft (see external-macro-fftw.cmake),
 # which needs OCaml, ocamlbuild, ocamlfind (findlib) and the OCaml library num. If
 # ocamlbuild is not found (e.g. the packages ocaml-nox ocamlbuild ocaml-findlib
 # libnum-ocaml-dev are not installed), they are built from source by compile_ocaml_tools():
 # the targets ocaml-tool, findlib-tool, ocamlbuild-tool and num-tool. They only need a C
-# compiler and make, take about 3 minutes and are installed into the build directory
+# compiler and GNU make (macOS: Xcode's clang and make), take about 3 minutes and are
+# installed into the build directory
 # (EXTERNAL_OCAML_TOOLS_DIR, i.e. Build/<platform>/ocaml-tools/install), not into
 # 3rdParty: they are build tools and not needed by itom (and not part of EXTERNAL_EXPORT).
 #
@@ -36,7 +37,14 @@
 # directory), and its META file is written to lib/ocaml/num with the directory of the
 # libraries ("^", the standard library).
 #
-# Windows (opam) and macOS (Homebrew) are not affected: see the requirements in README.md.
+# macOS: the tools are built for the architecture of the build machine only (without the
+# flags of a universal build), they only run there. Homebrew's OCaml (brew install ocaml
+# ocamlbuild ocaml-findlib ocaml-num) is used instead, if it is installed.
+#
+# OCaml is configured without zstd (compression of compiled files, not needed here), so
+# that it does not link a library of the system or of Homebrew (pkg-config).
+#
+# Windows (opam) is not affected: see the requirements in README.md.
 #
 
 set(EXTERNAL_OCAML_TOOLS_DIR ${EXTERNAL_BUILD_PREFIX}/ocaml-tools/install)
@@ -83,6 +91,7 @@ macro(compile_ocaml_tools)
   # compiler: byte code and native compiler, without documentation and test tools
   _external_ocaml_tool(ocaml ${EXTERNAL_REPO_OCAML} ${EXTERNAL_VERSION_OCAML}
     CONFIGURE ./configure --prefix=${_ocaml_dir} --disable-ocamldoc --disable-ocamltest
+      --without-zstd
     BUILD ${_ocaml_make} -j${EXTERNAL_PARALLEL_JOBS}
     INSTALL ${_ocaml_make} install)
 

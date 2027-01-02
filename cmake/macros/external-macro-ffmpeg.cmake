@@ -53,30 +53,32 @@ macro(compile_ffmpeg)
   endif()
 
   # Out-of-tree autotools build in ${EXTERNAL_BUILD_PREFIX}/${proj}.
-  # Required system packages (Ubuntu): nasm or yasm, libx264-dev, libx265-dev, libnuma-dev
+  # Required system packages (Ubuntu): nasm or yasm; with EXTERNAL_FFMPEG_LICENSE GPL also
+  # libx264-dev, libx265-dev, libnuma-dev.
+  #
+  # License (EXTERNAL_FFMPEG_LICENSE, see external_setup.cmake): FFmpeg is built under the
+  # LGPL by default (Linux and macOS), only as shared libraries, since the externals are
+  # distributed (EXTERNAL_EXPORT, packages that bundle OpenCV with FFmpeg). OpenCV can
+  # still read H.264/H.265 videos. Linux with EXTERNAL_FFMPEG_GPL: GPL with the encoders
+  # x264 and x265. --enable-nonfree is never used: it would only enable components that
+  # itom does not use (e.g. libfdk_aac, CUDA SDK), and such a build must not be
+  # distributed at all.
   set(FFMPEG_CONFIGURE_ARGS
     --prefix=${EXTERNAL_INSTALL_DIR_FFMPEG}
     --disable-doc
     --extra-libs=-lpthread
     --extra-libs=-ldl
-    --enable-nonfree
     --enable-pic
     --enable-shared
-    --enable-static
-    --enable-gpl
-    --enable-libx264
-    --enable-libx265
+    --disable-static
     --disable-avx512)
-  # macOS, and Linux with EXTERNAL_EXPORT: the externals are distributed, so FFmpeg is
-  # built under the LGPL: without x264/x265 (GPL) and --enable-nonfree (a build with
-  # --enable-nonfree must not be distributed at all), only shared libraries. macOS: the
-  # encoders of the system (VideoToolbox) remain available; one build per architecture,
-  # merged with lipo (assembler code and configure results depend on the architecture).
-  if(APPLE OR EXTERNAL_EXPORT)
-    list(REMOVE_ITEM FFMPEG_CONFIGURE_ARGS
-      --enable-nonfree --enable-gpl --enable-libx264 --enable-libx265 --enable-static)
-    list(APPEND FFMPEG_CONFIGURE_ARGS --disable-static)
+  if(EXTERNAL_FFMPEG_LICENSE STREQUAL "GPL")
+    list(APPEND FFMPEG_CONFIGURE_ARGS --enable-gpl --enable-libx264 --enable-libx265)
   endif()
+  # macOS: the encoders of the system (VideoToolbox) remain available; one build per
+  # architecture, merged with lipo (assembler code and configure results depend on the
+  # architecture).
+
   # Linux: the libraries and programs of FFmpeg have no RUNPATH, so e.g. libavformat would
   # only find libavcodec with LD_LIBRARY_PATH. The absolute rpath is made relative
   # ($ORIGIN) by the step 'relocate' (external_add_relocate_step).
@@ -158,6 +160,15 @@ macro(compile_ffmpeg)
     unset(_ffmpeg_dir)
     unset(_ffmpeg_stage)
   endif()
+
+  # an installation with another license (e.g. of an older build with x264, x265 and
+  # static libraries) is removed completely before the new one is installed
+  ExternalProject_Add_Step(${proj} remove-old-install
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${EXTERNAL_INSTALL_DIR_FFMPEG}
+    COMMENT "Removing the old installation of '${proj}'"
+    DEPENDEES build
+    DEPENDERS install
+  )
 
   external_add_cleanup_step(${proj} ${EXTERNAL_MACOS_ARCH_STEPS})
   add_to_env(${EXTERNAL_INSTALL_NAME_FFMPEG}/lib)

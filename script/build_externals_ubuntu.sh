@@ -31,7 +31,8 @@ EXTRA_CMAKE_ARGS=()
 # Required Ubuntu packages (keep in sync with external/README.md)
 # ---------------------------------------------------------------------------------------
 PKGS_TOOLS=(build-essential meson ninja-build pkg-config nasm flex bison)
-PKGS_FFMPEG=(libx264-dev libx265-dev libnuma-dev)
+# only with -DEXTERNAL_FFMPEG_GPL=ON (FFmpeg under the GPL with x264 and x265; default: LGPL)
+PKGS_FFMPEG_GPL=(libx264-dev libx265-dev libnuma-dev)
 PKGS_FLANN=(liblz4-dev)
 PKGS_LIBUSB=(libudev-dev)
 PKGS_PYTHON_BOOST=(zlib1g-dev libssl-dev libffi-dev libbz2-dev liblzma-dev libzstd-dev
@@ -122,8 +123,13 @@ is_positive_int "${JOBS}" || die "--jobs must be a positive integer, got '${JOBS
 # ---------------------------------------------------------------------------------------
 # 1. Ubuntu packages
 # ---------------------------------------------------------------------------------------
-PACKAGES=("${PKGS_TOOLS[@]}" "${PKGS_FFMPEG[@]}" "${PKGS_FLANN[@]}" "${PKGS_LIBUSB[@]}"
+PACKAGES=("${PKGS_TOOLS[@]}" "${PKGS_FLANN[@]}" "${PKGS_LIBUSB[@]}"
     "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}" "${PKGS_WEBENGINE[@]}")
+for arg in "${EXTRA_CMAKE_ARGS[@]}"; do
+    if [[ "${arg}" =~ ^-DEXTERNAL_FFMPEG_GPL(:BOOL)?=(ON|on|TRUE|true|YES|yes|1)$ ]]; then
+        PACKAGES+=("${PKGS_FFMPEG_GPL[@]}")
+    fi
+done
 
 for tool in cmake git python3; do
     command -v "${tool}" >/dev/null 2>&1 || die "'${tool}' not found (e.g. sudo apt install ${tool})"

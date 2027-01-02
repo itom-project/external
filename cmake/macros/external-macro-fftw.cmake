@@ -24,8 +24,8 @@
 # generated in the build step of fftw-fetch by script/fftw_generate_codelets.py, which
 # builds the OCaml code generator genfft and runs it according to the rules of the FFTW
 # Makefile.am files (no autotools or make required). OCaml (ocamlbuild, ocamlfind and the
-# package num) is either found on PATH or in the current switch of opam (Windows). Linux:
-# if neither is found, OCaml is built from source (compile_ocaml_tools(), see
+# package num) is either found on PATH or in the current switch of opam (Windows). Linux
+# and macOS: if neither is found, OCaml is built from source (compile_ocaml_tools(), see
 # external-macro-ocaml.cmake).
 #
 get_filename_component(EXTERNAL_FFTW_GENERATOR_SCRIPT
@@ -41,8 +41,7 @@ macro(fetch_fftw)
   unset(_fftw_opam_dirs)
   set(_fftw_env "")
   set(_fftw_depends "")
-  if(NOT EXTERNAL_OCAMLBUILD_EXECUTABLE AND NOT EXTERNAL_OPAM_EXECUTABLE
-     AND UNIX AND NOT APPLE)
+  if(NOT EXTERNAL_OCAMLBUILD_EXECUTABLE AND NOT EXTERNAL_OPAM_EXECUTABLE AND NOT WIN32)
     message(STATUS "FFTW: ocamlbuild not found, OCaml ${EXTERNAL_VERSION_OCAML} is built from source to generate the codelets")
     compile_ocaml_tools()
     set(_fftw_env ${EXTERNAL_OCAML_TOOLS_ENV})

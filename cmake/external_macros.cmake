@@ -161,7 +161,8 @@ endif()
 #  - Linux: the ELF files are already relocatable (step 'relocate', $ORIGIN); the target
 #    external_export checks that they find their dependencies without LD_LIBRARY_PATH
 #    (script/external_check_elf.cmake)
-#  - macOS and Linux: FFmpeg is built under the LGPL (see external-macro-ffmpeg.cmake)
+#  - FFmpeg is always built under the LGPL (EXTERNAL_FFMPEG_GPL is ignored, see
+#    external-macro-ffmpeg.cmake)
 option(EXTERNAL_EXPORT
   "Windows x64, Linux and macOS: remove files of the installed externals that itom does not need, target external_export packs 3rdParty/<platform> into one archive." OFF)
 if(EXTERNAL_EXPORT AND WIN32 AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)

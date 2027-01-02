@@ -78,8 +78,8 @@ FFTW is built from the tag `fftw-3.3.11` of
 the FFT codelets: before the CMake configure step, `script/fftw_generate_codelets.py` builds
 the OCaml code generator `genfft` and generates the codelets according to the rules of the
 FFTW `Makefile.am` files (no autotools or make required, but OCaml, see the requirements
-of [Windows](#requirements) and [Ubuntu](#required-packages)). On Linux, if `ocamlbuild`
-is not installed, OCaml 5.5.2, findlib, ocamlbuild and num are built from source (about
+of [Windows](#requirements) and [Ubuntu](#required-packages)). On Linux and macOS, if
+`ocamlbuild` is not installed, OCaml 5.5.2, findlib, ocamlbuild and num are built from source (about
 3 minutes, targets `ocaml-tool`, `findlib-tool`, `ocamlbuild-tool`, `num-tool`) and
 installed into the build directory (`Build/<platform>/ocaml-tools`), not into `3rdParty`:
 they are only needed to generate the codelets. The double (`fftw3`) and single
@@ -140,6 +140,8 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 | `EXTERNAL_QT_PARALLEL_JOBS`          | empty (RAM)            | parallel jobs of the Qt build, empty: depending on the available RAM, see [Memory](#memory)  |
 | `EXTERNAL_QTWEBENGINE_PARALLEL_JOBS` | empty (RAM)            | parallel jobs of the QtWebEngine build, empty: depending on the available RAM                |
 | `EXTERNAL_WITH_GSTREAMER`            | `ON`                   | find or build GStreamer and enable it in OpenCV (Linux only)                                 |
+| `EXTERNAL_FFMPEG_GPL`                | `OFF`                  | Linux: FFmpeg under the GPL with x264 and x265 (H.264/H.265 encoders), default: LGPL;        |
+|                                      |                        | ignored on macOS and with `EXTERNAL_EXPORT`, see [FFmpeg](#ffmpeg-and-gstreamer)             |
 | `EXTERNAL_WITH_GLEW`                 | `ON`                   | find or build GLEW                                                                           |
 | `EXTERNAL_WITH_FFTW`                 | `ON`                   | build FFTW (GPL, only for plugins)                                                           |
 | `EXTERNAL_WITH_LIBPTP2`              | `ON`                   | build libptp2 (GPL, only for the plugin DslrRemote2)                                         |
@@ -199,8 +201,8 @@ other developers, so that they do not have to build them themselves:
    externals are built with the build type of itomProject, Debug builds with debug
    information are several GB larger).
 
-   macOS and Linux: with `EXTERNAL_EXPORT`, FFmpeg is built under the LGPL (without x264,
-   x265 and `--enable-nonfree`, only shared libraries), since the archive is distributed.
+   FFmpeg is always built under the LGPL for the export (`EXTERNAL_FFMPEG_GPL` is
+   ignored), see [FFmpeg and GStreamer](#ffmpeg-and-gstreamer).
 
 Both steps are also available as scripts, e.g. for an existing `3rdParty` folder:
 
@@ -416,8 +418,11 @@ directory belongs to root.
     # build tools
     sudo apt install -y build-essential cmake git python3 meson ninja-build pkg-config nasm flex bison
 
-    # FFmpeg, FLANN, libusb
-    sudo apt install -y libx264-dev libx265-dev libnuma-dev liblz4-dev libudev-dev
+    # FLANN, libusb
+    sudo apt install -y liblz4-dev libudev-dev
+
+    # only for FFmpeg under the GPL with x264 and x265 (-DEXTERNAL_FFMPEG_GPL=ON)
+    sudo apt install -y libx264-dev libx265-dev libnuma-dev
 
     # Python, Boost
     sudo apt install -y zlib1g-dev libssl-dev libffi-dev libbz2-dev liblzma-dev libzstd-dev \
@@ -449,8 +454,13 @@ On Linux, FFmpeg and GStreamer are the video I/O backends of OpenCV: FFmpeg for 
 and writing video files and streams, GStreamer for GStreamer pipelines (e.g. network
 streams and V4L2 cameras). Both are found by OpenCV via pkg-config.
 
-* FFmpeg is built from source (with x264 and x265; with `EXTERNAL_EXPORT` under the LGPL
-  without them, see [Export](#export)).
+* FFmpeg is built from source under the LGPL and only as shared libraries, since the
+  externals are distributed (archives of `EXTERNAL_EXPORT`, packages that bundle OpenCV).
+  OpenCV can read H.264/H.265 videos, but not write them. `-DEXTERNAL_FFMPEG_GPL=ON`
+  builds it under the GPL with the encoders x264 and x265 (packages `libx264-dev`,
+  `libx265-dev`, `libnuma-dev`); this is ignored with `EXTERNAL_EXPORT`. FFmpeg is never
+  built with `--enable-nonfree`, which would make it non-redistributable. An installed
+  FFmpeg with another license (e.g. of an older build) is built again; OpenCV is kept.
 * GStreamer is built from source with meson as minimal build for OpenCV (core,
   gst-plugins-base and some gst-plugins-good plugins), without optional third party
   libraries. Alternatively, the distribution packages are used if they are installed
@@ -511,7 +521,8 @@ The platform name is `macOS<deployment target major version><arch>`, e.g.
       brew install cmake git ninja meson nasm pkgconf
       # QtWebEngine
       brew install gperf bison flex node
-      # FFTW (generation of the codelets with OCaml)
+      # FFTW (generation of the codelets with OCaml), optional: without these packages,
+      # OCaml is built from source (for the architecture of this Mac only)
       brew install ocaml ocamlbuild ocaml-findlib ocaml-num
 
 #### Configure ####
@@ -546,8 +557,8 @@ The platform name is `macOS<deployment target major version><arch>`, e.g.
     version for the other architecture (e.g. opencv-python 5.1.0.95: macOS 15 only), is
     replaced by the newest older version with wheels for both architectures; a package
     with only a pure Python wheel for the other architecture by that wheel.
-* FFmpeg is built under the LGPL (without x264, x265 and `--enable-nonfree`) and only as
-  shared libraries, since the externals are distributed.
+* FFmpeg is built under the LGPL (without x264 and x265) and only as shared libraries,
+  like on Linux; `EXTERNAL_FFMPEG_GPL` is ignored on macOS.
 * Qt: without Xcode (Command Line Tools only), Qt is configured with
   `-DQT_NO_XCODE_MIN_VERSION_CHECK=ON` (otherwise "Can't determine Xcode version");
   only QtWebEngine requires Xcode.
