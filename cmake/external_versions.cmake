@@ -18,17 +18,17 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v4.0.0 (2020-07-03),
+# Versions of the external dependencies of the itom release v4.1.0 (2021-03-05),
 # Windows x64 setup, compiled with Visual Studio 2017 (vc141).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
 # (itom_development_VS2017_Qt5.12.6_x64).
 
 # Python: setup
-set(EXTERNAL_VERSION_PYTHON 3.8.1)
+set(EXTERNAL_VERSION_PYTHON 3.8.7)
 
 # NumPy: setup
-set(EXTERNAL_VERSION_NUMPY 1.18.5)
+set(EXTERNAL_VERSION_NUMPY 1.20.1)
 
 # Qt: setup
 set(EXTERNAL_VERSION_QT 5.12.6)
@@ -36,7 +36,7 @@ set(EXTERNAL_VERSION_QT 5.12.6)
 # OpenCV: setup
 set(EXTERNAL_VERSION_OPENCV 4.2.0)
 
-# Boost: setup
+# Boost: kit
 set(EXTERNAL_VERSION_BOOST 1.72.0)
 
 # Eigen: kit
