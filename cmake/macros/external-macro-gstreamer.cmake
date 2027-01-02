@@ -130,13 +130,21 @@ macro(compile_gstreamer)
   # Dependencies (GLib, zlib) come from the system via pkg-config. Install directly
   # into the prefix with a plain lib/ directory, so that lib/pkgconfig is found by
   # OpenCV.
+  # macOS: universal in one build, only the GLib of glib-host (see external_setup.cmake)
   set(GSTREAMER_ENV "")
   set(GSTREAMER_DEPENDS gstreamer-fetch)
-  if(TARGET glib-host)
+  if(APPLE)
+    set(GSTREAMER_ENV ${EXTERNAL_MACOS_UNIVERSAL_FLAGS_ENV})
+  endif()
+  if(TARGET glib-host OR APPLE)
     # no system GLib: use glib-host
-    list(APPEND GSTREAMER_DEPENDS glib-host)
-    set(GSTREAMER_ENV
-      ${CMAKE_COMMAND} -E env
+    if(TARGET glib-host)
+      list(APPEND GSTREAMER_DEPENDS glib-host)
+    endif()
+    if(NOT GSTREAMER_ENV)
+      set(GSTREAMER_ENV ${CMAKE_COMMAND} -E env)
+    endif()
+    list(APPEND GSTREAMER_ENV
       --modify "PKG_CONFIG_PATH=path_list_prepend:${EXTERNAL_INSTALL_DIR_GLIB}/lib/pkgconfig"
       --modify "PATH=path_list_prepend:${EXTERNAL_INSTALL_DIR_GLIB}/bin"
       --

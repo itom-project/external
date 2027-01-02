@@ -93,12 +93,21 @@ macro(compile_fftw)
     -DWITH_COMBINED_THREADS:BOOL=ON
     -DENABLE_OPENMP:BOOL=OFF
   )
-  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64|amd64)$")
-    list(APPEND _fftw_args
-      -DENABLE_SSE2:BOOL=ON
-      -DENABLE_AVX:BOOL=ON
-      -DENABLE_AVX2:BOOL=ON
-    )
+  set(_fftw_simd_x86
+    -DENABLE_SSE2:BOOL=ON
+    -DENABLE_AVX:BOOL=ON
+    -DENABLE_AVX2:BOOL=ON
+  )
+  if(APPLE)
+    # macOS: built for EXTERNAL_MACOS_PRIMARY_ARCH here, the further architectures of a
+    # universal build by the steps below (the SIMD options depend on the architecture)
+    external_macos_arch_cache_args(_fftw_arch_args ${EXTERNAL_MACOS_PRIMARY_ARCH})
+    list(APPEND _fftw_args ${_fftw_arch_args})
+    if(EXTERNAL_MACOS_PRIMARY_ARCH STREQUAL "x86_64")
+      list(APPEND _fftw_args ${_fftw_simd_x86})
+    endif()
+  elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|x86_64|amd64)$")
+    list(APPEND _fftw_args ${_fftw_simd_x86})
   endif()
 
   # generator of the additional configure step (the same as of the project itself)
@@ -152,10 +161,68 @@ macro(compile_fftw)
     USES_TERMINAL 1
   )
 
-  external_add_cleanup_step(${proj} install-float)
+  # macOS universal: double and single precision for every further architecture, in
+  # <build>/fftw-host-<arch>(/float), installed into a staging folder and merged with lipo
+  set(_fftw_last_steps install-float)
+  if(APPLE AND EXTERNAL_MACOS_UNIVERSAL)
+    set(_fftw_last_steps "")
+    foreach(_fftw_arch IN LISTS EXTERNAL_MACOS_SECONDARY_ARCHS)
+      set(_fftw_dir ${EXTERNAL_BUILD_PREFIX}/${proj}-${_fftw_arch})
+      set(_fftw_stage ${EXTERNAL_BUILD_PREFIX}/${proj}-${_fftw_arch}-stage)
+      external_macos_arch_cache_args(_fftw_arch_args ${_fftw_arch})
+      set(_fftw_arch_simd "")
+      if(_fftw_arch STREQUAL "x86_64")
+        set(_fftw_arch_simd ${_fftw_simd_x86})
+      endif()
+      # arguments of the primary architecture are replaced (later -D arguments win)
+      set(_fftw_depends install-float)
+      foreach(_fftw_variant IN ITEMS double float)
+        set(_fftw_variant_dir ${_fftw_dir})
+        set(_fftw_variant_args "")
+        if(_fftw_variant STREQUAL "float")
+          set(_fftw_variant_dir ${_fftw_dir}/float)
+          set(_fftw_variant_args -DENABLE_FLOAT:BOOL=ON)
+        endif()
+        set(_fftw_first_command "")
+        if(_fftw_variant STREQUAL "double")
+          set(_fftw_first_command COMMAND ${CMAKE_COMMAND} -E rm -rf ${_fftw_dir} ${_fftw_stage})
+        endif()
+        ExternalProject_Add_Step(${proj} build-${_fftw_variant}-${_fftw_arch}
+          ${_fftw_first_command}
+          COMMAND ${CMAKE_COMMAND} ${_fftw_generator} ${_fftw_args} ${_fftw_arch_args}
+                  ${_fftw_arch_simd} ${_fftw_variant_args}
+                  -S ${EXTERNAL_SOURCE_PREFIX}/fftw -B ${_fftw_variant_dir}
+          COMMAND ${CMAKE_COMMAND} --build ${_fftw_variant_dir} --config ${EXTERNAL_BUILD_TYPE}
+                  --parallel ${EXTERNAL_PARALLEL_JOBS}
+          COMMAND ${CMAKE_COMMAND} -E env DESTDIR=${_fftw_stage}
+                  ${CMAKE_COMMAND} --install ${_fftw_variant_dir} --config ${EXTERNAL_BUILD_TYPE}
+          COMMENT "Building '${proj}' (${_fftw_variant}) for ${_fftw_arch}"
+          DEPENDEES ${_fftw_depends}
+          USES_TERMINAL 1
+        )
+        set(_fftw_depends build-${_fftw_variant}-${_fftw_arch})
+      endforeach()
+      external_add_macos_merge_step(${proj} ${_fftw_arch} ${_fftw_stage} ${_fftw_depends})
+      list(APPEND _fftw_last_steps merge-${_fftw_arch})
+    endforeach()
+    unset(_fftw_arch)
+    unset(_fftw_dir)
+    unset(_fftw_stage)
+    unset(_fftw_arch_simd)
+    unset(_fftw_depends)
+    unset(_fftw_variant)
+    unset(_fftw_variant_dir)
+    unset(_fftw_variant_args)
+    unset(_fftw_first_command)
+  endif()
+
+  external_add_cleanup_step(${proj} ${_fftw_last_steps})
   add_to_env(${EXTERNAL_INSTALL_NAME_FFTW}/lib)
   force_build(${proj})
   unset(_fftw_args)
   unset(_fftw_generator)
   unset(_fftw_float_dir)
+  unset(_fftw_simd_x86)
+  unset(_fftw_arch_args)
+  unset(_fftw_last_steps)
 endmacro()

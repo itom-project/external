@@ -147,7 +147,7 @@ if(NOT EXTERNAL_CLEAN_BUILD MATCHES "^[1234]$")
   message(FATAL_ERROR "EXTERNAL_CLEAN_BUILD must be 1, 2, 3 or 4, got '${EXTERNAL_CLEAN_BUILD}'.")
 endif()
 
-# EXTERNAL_EXPORT (Windows x64 only): prepare the installed externals to be passed to
+# EXTERNAL_EXPORT (Windows x64 and macOS): prepare the installed externals to be passed to
 # other developers, so that they do not have to build them themselves:
 #  - every external project removes the files of its installation that are neither needed
 #    for the configuration nor for the build of itom, nor at runtime, directly after its
@@ -156,12 +156,155 @@ endif()
 #    3rdParty/<platform> (also from externals installed before) and packs it into one
 #    archive 3rdParty/itom-3rdParty-<tag>-<platform>.tar.xz (script/external_export.cmake):
 #      cmake --build <build dir> --target external_export
+#  - macOS: the target external_export also makes the Mach-O files relocatable before
+#    packing (script/external_relocate_macho.cmake)
 option(EXTERNAL_EXPORT
-  "Windows x64: remove files of the installed externals that itom does not need, target external_export packs 3rdParty/<platform> into one archive." OFF)
-if(EXTERNAL_EXPORT AND NOT (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8))
-  message(WARNING "EXTERNAL_EXPORT is only supported for Windows x64, it is ignored.")
+  "Windows x64 and macOS: remove files of the installed externals that itom does not need, target external_export packs 3rdParty/<platform> into one archive." OFF)
+if(EXTERNAL_EXPORT AND NOT (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8) AND NOT APPLE)
+  message(WARNING "EXTERNAL_EXPORT is only supported for Windows x64 and macOS, it is ignored.")
   set(EXTERNAL_EXPORT OFF)
 endif()
+
+# external_add_macos_arch_steps(<proj> SOURCE_DIR <dir> [CMAKE_ARGS <arg>...]
+#                               [CACHE_ARGS <arg>...] [ENV <command prefix>...])
+#
+# macOS universal builds (EXTERNAL_MACOS_UNIVERSAL) of CMake based externals whose
+# configuration depends on the architecture (e.g. SIMD code selected by
+# CMAKE_SYSTEM_PROCESSOR): <proj> itself is configured with
+# ${EXTERNAL_CMAKE_PRIMARY_ARCH_CACHE_ARGS}, i.e. only for EXTERNAL_MACOS_PRIMARY_ARCH. For
+# every architecture <arch> of EXTERNAL_MACOS_SECONDARY_ARCHS, these steps
+#   configure-<arch>, build-<arch>: build the same sources with the same CMAKE_ARGS (the same
+#               install prefix) in <build>/<proj>-<arch> for <arch> (on Apple Silicon with
+#               CMAKE_APPLE_SILICON_PROCESSOR, i.e. not cross compiling; checks that run
+#               programs need Rosetta 2; on Intel Macs with a toolchain file for arm64)
+#   install-<arch>: install it into the staging folder <build>/<proj>-<arch>-stage (DESTDIR)
+#   merge-<arch>:   merge the staging installation into the installation of <proj>
+#               (script/external_lipo_merge.cmake: lipo for binaries, headers with different
+#               content are combined with #if per architecture)
+# CACHE_ARGS are list valued -D<var>:<type>=<value> arguments (like CMAKE_CACHE_ARGS of
+# ExternalProject_Add), ENV a command prefix for the configure and build steps (e.g.
+# "cmake -E env PKG_CONFIG_PATH=...").
+#
+# EXTERNAL_MACOS_ARCH_STEPS is the list of the steps to pass to
+# external_add_cleanup_step(<proj> ...), empty if nothing is added.
+set(EXTERNAL_MACOS_ARCH_STEPS "")
+if(APPLE AND EXTERNAL_MACOS_UNIVERSAL)
+  foreach(_external_arch IN LISTS EXTERNAL_MACOS_SECONDARY_ARCHS)
+    list(APPEND EXTERNAL_MACOS_ARCH_STEPS merge-${_external_arch})
+  endforeach()
+  unset(_external_arch)
+endif()
+
+# external_macos_arch_cache_args(<out_var> <arch>)
+# Returns the -D arguments that select <arch> for a CMake build, see
+# external_add_macos_arch_steps.
+function(external_macos_arch_cache_args out_var arch)
+  set(_args "-DCMAKE_OSX_ARCHITECTURES:STRING=${arch}")
+  if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+    # Apple Silicon: x86_64 is built like on an Intel Mac (CMAKE_SYSTEM_PROCESSOR x86_64,
+    # not cross compiling), programs of configure checks are run with Rosetta 2
+    list(APPEND _args "-DCMAKE_APPLE_SILICON_PROCESSOR:STRING=${arch}")
+  elseif(NOT arch STREQUAL "x86_64")
+    # Intel Mac: arm64 is cross compiled
+    set(_toolchain "${CMAKE_BINARY_DIR}/external/toolchain-macos-${arch}.cmake")
+    file(WRITE "${_toolchain}"
+      "set(CMAKE_SYSTEM_NAME Darwin)\n"
+      "set(CMAKE_SYSTEM_PROCESSOR ${arch})\n"
+      "set(CMAKE_OSX_ARCHITECTURES ${arch} CACHE STRING \"\")\n")
+    list(APPEND _args "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=${_toolchain}")
+  endif()
+  set(${out_var} ${_args} PARENT_SCOPE)
+endfunction()
+
+# external_add_macos_merge_step(<proj> <arch> <stage_dir> <dependee>)
+# Adds the step merge-<arch> to <proj> after the step <dependee>: merges the installation of
+# <arch> in the staging folder <stage_dir> (the install prefix below it, as created by
+# DESTDIR=<stage_dir>) into the installation of <proj>. Used by
+# external_add_macos_arch_steps and by the non-CMake projects (FFmpeg, OpenSSL).
+function(external_add_macos_merge_step proj arch stage_dir dependee)
+  ExternalProject_Get_Property(${proj} INSTALL_DIR)
+  ExternalProject_Add_Step(${proj} merge-${arch}
+    COMMAND ${CMAKE_COMMAND} -DINSTALL_DIR=${INSTALL_DIR}
+      -DSTAGE_DIR=${stage_dir}${INSTALL_DIR} -DARCH=${arch}
+      -DPRIMARY_ARCH=${EXTERNAL_MACOS_PRIMARY_ARCH}
+      -P ${EXTERNAL_ROOT_DIR}/script/external_lipo_merge.cmake
+    COMMENT "Merging the ${arch} build of '${proj}' into its installation (lipo)"
+    DEPENDEES ${dependee}
+    USES_TERMINAL 1
+  )
+endfunction()
+
+function(external_add_macos_arch_steps proj)
+  if(NOT APPLE OR NOT EXTERNAL_MACOS_UNIVERSAL)
+    return()
+  endif()
+  cmake_parse_arguments(_arg "" "SOURCE_DIR" "CMAKE_ARGS;CACHE_ARGS;ENV" ${ARGN})
+  if(NOT _arg_SOURCE_DIR)
+    message(FATAL_ERROR "external_add_macos_arch_steps(${proj}): SOURCE_DIR is required.")
+  endif()
+  foreach(_arch IN LISTS EXTERNAL_MACOS_SECONDARY_ARCHS)
+    set(_dir ${EXTERNAL_BUILD_PREFIX}/${proj}-${_arch})
+    set(_stage ${EXTERNAL_BUILD_PREFIX}/${proj}-${_arch}-stage)
+    # list valued arguments: an initial cache file preserves the ';'
+    external_macos_arch_cache_args(_arch_args ${_arch})
+    set(_cache_file ${CMAKE_BINARY_DIR}/external/${proj}-${_arch}-cache.cmake)
+    # CACHE_ARGS may contain lists, which the foreach splits: an element that does not start
+    # with -D belongs to the previous argument
+    file(WRITE ${_cache_file} "")
+    set(_pending "")
+    foreach(_a IN LISTS _arg_CACHE_ARGS _arch_args)
+      if(_a MATCHES "^-D")
+        if(_pending)
+          _external_write_cache_entry(${_cache_file} "${_pending}")
+        endif()
+        set(_pending "${_a}")
+      else()
+        string(APPEND _pending ";${_a}")
+      endif()
+    endforeach()
+    if(_pending)
+      _external_write_cache_entry(${_cache_file} "${_pending}")
+    endif()
+    _external_write_cache_entry(${_cache_file}
+      "-DCMAKE_IGNORE_PREFIX_PATH:STRING=${EXTERNAL_MACOS_IGNORE_PREFIXES}")
+
+    ExternalProject_Add_Step(${proj} configure-${_arch}
+      COMMAND ${CMAKE_COMMAND} -E rm -rf ${_stage}
+      COMMAND ${_arg_ENV} ${CMAKE_COMMAND} -G ${CMAKE_GENERATOR} -C ${_cache_file}
+              ${_arg_CMAKE_ARGS} -S ${_arg_SOURCE_DIR} -B ${_dir}
+      COMMENT "Configuring '${proj}' for ${_arch}"
+      DEPENDEES install
+      USES_TERMINAL 1
+    )
+    ExternalProject_Add_Step(${proj} build-${_arch}
+      COMMAND ${_arg_ENV} ${CMAKE_COMMAND} --build ${_dir} --config ${EXTERNAL_BUILD_TYPE}
+              --parallel ${EXTERNAL_PARALLEL_JOBS}
+      COMMENT "Building '${proj}' for ${_arch}"
+      DEPENDEES configure-${_arch}
+      USES_TERMINAL 1
+    )
+    ExternalProject_Add_Step(${proj} install-${_arch}
+      COMMAND ${CMAKE_COMMAND} -E env DESTDIR=${_stage}
+              ${CMAKE_COMMAND} --install ${_dir} --config ${EXTERNAL_BUILD_TYPE}
+      COMMENT "Installing '${proj}' for ${_arch} into ${_stage}"
+      DEPENDEES build-${_arch}
+      USES_TERMINAL 1
+    )
+    # the build directory and the staging installation are removed by
+    # external_add_cleanup_step(<proj> merge-<arch>) (EXTERNAL_CLEAN_BUILD >= 2)
+    external_add_macos_merge_step(${proj} ${_arch} ${_stage} install-${_arch})
+  endforeach()
+endfunction()
+
+# writes "-D<var>:<type>=<value>" as set(... CACHE ... FORCE) to <file>
+function(_external_write_cache_entry file arg)
+  if(arg MATCHES "^-D([^:=]+):([A-Za-z]+)=(.*)$")
+    file(APPEND ${file}
+      "set(${CMAKE_MATCH_1} \"${CMAKE_MATCH_3}\" CACHE ${CMAKE_MATCH_2} \"\" FORCE)\n")
+  else()
+    message(FATAL_ERROR "external_add_macos_arch_steps: '${arg}' is not of the form -D<var>:<type>=<value>")
+  endif()
+endfunction()
 
 # external_add_relocate_step(<proj> [<step> ...])
 #
@@ -181,12 +324,17 @@ function(external_add_relocate_step proj)
   if(NOT _pos EQUAL 0)
     return()
   endif()
+  # the prune step (if any) deletes files: it must not run in parallel to this step
+  set(_dependees install ${ARGN})
+  if(EXTERNAL_EXPORT OR EXTERNAL_CLEAN_BUILD EQUAL 4)
+    list(APPEND _dependees prune)
+  endif()
   ExternalProject_Add_Step(${proj} relocate
     COMMAND ${CMAKE_COMMAND} -DINSTALL_DIR=${INSTALL_DIR}
       -DINSTALL_PREFIX=${EXTERNAL_INSTALL_PREFIX}
       -P ${EXTERNAL_ROOT_DIR}/script/external_relocate_install.cmake
     COMMENT "Making the installation of '${proj}' relocatable"
-    DEPENDEES install ${ARGN}
+    DEPENDEES ${_dependees}
   )
 endfunction()
 
@@ -223,8 +371,8 @@ endfunction()
 # Every external project calls it, therefore it adds the steps 'relocate'
 # (external_add_relocate_step) and 'prune' (external_add_prune_step) as well.
 function(external_add_cleanup_step proj)
-  external_add_relocate_step(${proj} ${ARGN})
   external_add_prune_step(${proj} ${ARGN})
+  external_add_relocate_step(${proj} ${ARGN})
   if(EXTERNAL_CLEAN_BUILD LESS 2)
     return()
   endif()
@@ -237,6 +385,15 @@ function(external_add_cleanup_step proj)
   if("install-debug" IN_LIST ARGN)
     list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${EXTERNAL_BUILD_PREFIX}/${proj}-d")
   endif()
+  # macOS universal: build and staging directories of the other architectures
+  # (external_add_macos_arch_steps, or the same names in FFmpeg and OpenSSL)
+  foreach(_step IN LISTS ARGN)
+    if(_step MATCHES "^merge-(.+)$")
+      list(APPEND _commands
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${EXTERNAL_BUILD_PREFIX}/${proj}-${CMAKE_MATCH_1}"
+        COMMAND ${CMAKE_COMMAND} -E rm -rf "${EXTERNAL_BUILD_PREFIX}/${proj}-${CMAKE_MATCH_1}-stage")
+    endif()
+  endforeach()
   if(EXTERNAL_CLEAN_BUILD GREATER_EQUAL 3)
     list(APPEND _commands COMMAND ${CMAKE_COMMAND} -E rm -rf "${SOURCE_DIR}")
   endif()
@@ -416,6 +573,9 @@ include(macros/external-macro-boost)
 include(macros/external-macro-pcl)
 
 include(macros/external-macro-python)
+include(macros/external-macro-lz4)
+include(macros/external-macro-xz)
+include(macros/external-macro-openssl)
 include(macros/external-macro-libusb)
 include(macros/external-macro-libptp2)
 include(macros/external-macro-genicam)

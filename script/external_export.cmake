@@ -1,7 +1,8 @@
 # Prepares the installed externals of one platform (3rdParty/<platform>) to be passed to
 # other developers, so that they do not have to build the externals themselves:
 #
-# 1. removes the files that are not needed (script/external_prune_install.cmake)
+# 1. removes the files that are not needed (script/external_prune_install.cmake);
+#    macOS: makes the Mach-O files relocatable (script/external_relocate_macho.cmake)
 # 2. packs the whole folder 3rdParty/<platform> into one archive, by default
 #    3rdParty/itom-3rdParty-<tag>-<platform>.tar.xz, and writes its SHA256 checksum to
 #    <archive>.sha256. <tag> is the latest Git tag of the external repository (git describe
@@ -102,6 +103,18 @@ if(PRUNE)
     RESULT_VARIABLE _result)
   if(NOT _result EQUAL 0)
     message(FATAL_ERROR "external_export: removing the files that are not needed failed.")
+  endif()
+endif()
+
+# macOS: absolute install names, dependencies and rpaths in the install prefix of this
+# computer are made relative (the Mach-O files are changed in place)
+if(CMAKE_HOST_APPLE)
+  execute_process(
+    COMMAND ${CMAKE_COMMAND} -DINSTALL_PREFIX=${INSTALL_PREFIX}
+      -P ${CMAKE_CURRENT_LIST_DIR}/external_relocate_macho.cmake
+    RESULT_VARIABLE _result)
+  if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "external_export: making the Mach-O files relocatable failed.")
   endif()
 endif()
 

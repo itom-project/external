@@ -71,6 +71,12 @@ macro(compile_glib)
 
   set(GLIB_ENV "")
   set(GLIB_DEPENDS glib-fetch)
+  # macOS: universal in one build, no libraries of Homebrew (pkg-config); PCRE2 is built
+  # from GLib's subproject (linked statically), libffi and libiconv come from macOS.
+  if(APPLE)
+    set(GLIB_ENV ${EXTERNAL_MACOS_UNIVERSAL_FLAGS_ENV})
+    list(APPEND GLIB_ARGS --force-fallback-for=pcre2)
+  endif()
 
   ExternalProject_Add(
     ${proj}

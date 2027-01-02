@@ -46,3 +46,6 @@ set(EXTERNAL_REPO_LIBUSB https://github.com/libusb/libusb-cmake.git)
 set(EXTERNAL_REPO_LIBPTP2 https://github.com/emsi/libptp2.git)
 # Release Cycle of GeniCam probably related to Debian: So probably Month 04 and yearly Releases 3->2023, 4->2024
 set(EXTERNAL_REPO_GENICAM https://www.emva.org/wp-content/uploads/GenICam_Package_${EXTERNAL_VERSION_GENICAM}.zip)
+set(EXTERNAL_REPO_LZ4 https://github.com/lz4/lz4.git)
+set(EXTERNAL_REPO_XZ https://github.com/tukaani-project/xz.git)
+set(EXTERNAL_REPO_OPENSSL https://github.com/openssl/openssl.git)

@@ -51,8 +51,11 @@ macro(compile_pcl)
   # installed, and the build fails ('omp.h' file not found). Without the fallback, PCL
   # is built without OpenMP and does not depend on Homebrew's libomp at runtime.
   set(PCL_PLATFORM_ARGS "")
+  # Universal build (EXTERNAL_CMAKE_COMMON_CACHE_ARGS): no -march=native, the binaries
+  # must run on every Mac of both architectures.
   if(APPLE)
-    list(APPEND PCL_PLATFORM_ARGS -DUSE_HOMEBREW_FALLBACK:BOOL=OFF)
+    list(APPEND PCL_PLATFORM_ARGS -DUSE_HOMEBREW_FALLBACK:BOOL=OFF
+      -DPCL_ENABLE_MARCHNATIVE:BOOL=OFF)
   endif()
   set(_pcl_args
     ${EXTERNAL_CMAKE_COMMON_ARGS}
@@ -106,6 +109,7 @@ macro(compile_pcl)
       # list valued: must go through the cache args to survive the ';'.
       # Contains the install trees of eigen, flann, boost, qhull, vtk and qt.
       -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
+      ${EXTERNAL_CMAKE_COMMON_CACHE_ARGS}
     CMAKE_ARGS
       ${_pcl_args}
   )

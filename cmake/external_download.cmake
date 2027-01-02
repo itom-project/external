@@ -42,7 +42,8 @@
 # 3. extract it to ${EXTERNAL_INSTALL_ROOT}/.itom-3rdParty-extract,
 # 4. replace the install prefix of the machine that created the archive (absolute
 #    paths in *.cmake and *.pc files, e.g. in FFTW3Config.cmake, flann-targets.cmake
-#    and PCLConfig.cmake) by ${EXTERNAL_INSTALL_PREFIX},
+#    and PCLConfig.cmake; Linux/macOS: also in scripts and in the configuration of
+#    Python) by ${EXTERNAL_INSTALL_PREFIX},
 # 5. move the folder <platform> to ${EXTERNAL_INSTALL_PREFIX}.
 # With EXTERNAL_CLEAN_BUILD >= 3 the downloaded archive is deleted afterwards.
 #
@@ -61,11 +62,32 @@ set(EXTERNAL_PREBUILT_TAG "" CACHE STRING
 set(_EXTERNAL_DOWNLOAD_LIST_DIR "${CMAKE_CURRENT_LIST_DIR}")
 
 # Replaces the absolute install prefix of the machine that created the archive in the
-# *.cmake and *.pc files below <dir> (the extracted folder <platform>) by <new_prefix>.
+# *.cmake and *.pc files (Linux/macOS: and in some text files, see below) below <dir>
+# (the extracted folder <platform>) by <new_prefix>.
 function(_external_relocate_prebuilt dir platform new_prefix)
   file(GLOB_RECURSE _files LIST_DIRECTORIES false "${dir}/*.cmake" "${dir}/*.pc")
-  # absolute paths ending with /<platform>/, after a quote, blank, "(" or "=" (a blank is
-  # put before each line; Windows: with drive letter)
+  if(NOT CMAKE_HOST_WIN32)
+    # Linux/macOS: also text files with the install prefix of the Python installation and
+    # of other autotools projects: scripts in bin (shebang lines of pip, python3-config,
+    # ...), _sysconfigdata*.py, the Makefile of the Python configuration and libtool
+    # files. Binaries (Mach-O, ELF) are skipped; macOS: the Mach-O files of the archive
+    # are already relocatable (script/external_relocate_macho.cmake).
+    file(GLOB_RECURSE _text_files LIST_DIRECTORIES false
+      "${dir}/*/bin/*" "${dir}/*/lib/python*/_sysconfigdata*.py"
+      "${dir}/*/lib/python*/config-*/Makefile" "${dir}/*/lib/*.la" "${dir}/*/lib/*.sh")
+    foreach(_file IN LISTS _text_files)
+      if(IS_SYMLINK "${_file}")
+        continue()
+      endif()
+      file(READ "${_file}" _magic LIMIT 4 HEX)
+      if(_magic MATCHES "^(cffaedfe|cefaedfe|cafebabe|cafebabf|7f454c46)$")
+        continue()
+      endif()
+      list(APPEND _files "${_file}")
+    endforeach()
+  endif()
+  # absolute paths ending with /<platform>/, after a quote, blank, "(", "=" or "!" (shebang
+  # line; a blank is put before each line; Windows: with drive letter)
   if(CMAKE_HOST_WIN32)
     set(_path_regex "[A-Za-z]:/[^\"';<>|\t ]*/${platform}/")
   else()
@@ -80,9 +102,9 @@ function(_external_relocate_prebuilt dir platform new_prefix)
     endif()
     list(APPEND _candidates "${_file}")
     foreach(_line IN LISTS _lines)
-      string(REGEX MATCHALL "[\"'( \t=]${_path_regex}" _matches " ${_line}")
+      string(REGEX MATCHALL "[\"'( \t=!]${_path_regex}" _matches " ${_line}")
       foreach(_match IN LISTS _matches)
-        string(REGEX REPLACE "^[\"'( \t=]" "" _match "${_match}")
+        string(REGEX REPLACE "^[\"'( \t=!]" "" _match "${_match}")
         string(REGEX REPLACE "/$" "" _match "${_match}")
         if(NOT _match STREQUAL "${new_prefix}")
           list(APPEND _old_prefixes "${_match}")

@@ -41,12 +41,51 @@
 #   Windows: Win<10|11><arch>        (e.g. Win11x64)
 #   Linux:   <ID><VERSION_ID>[<arch>] from /etc/os-release, the architecture only if it
 #            is not x86_64 (e.g. Ubuntu2604, Debian13arm64)
-#   macOS:   macOS<major version><arch> (e.g. macOS15arm64)
+#   macOS:   macOS<major version of the deployment target><arch>, with <arch> "universal"
+#            for arm64 and x86_64 (EXTERNAL_OSX_ARCHITECTURES, default), e.g.
+#            macOS14universal, or the only architecture, e.g. macOS14arm64
+#
+# macOS: the externals are built as universal binaries (arm64 and x86_64) for the
+# minimum macOS version CMAKE_OSX_DEPLOYMENT_TARGET (itomProject sets 14.4, the minimum
+# of Qt 6.12, if it is empty), so that the prebuilt externals run on Apple Silicon and
+# Intel Macs (macOS 26 is the last macOS for Intel Macs).
+if(APPLE)
+  set(EXTERNAL_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING
+    "macOS: architectures of the externals; arm64;x86_64 builds universal binaries (platform macOS<version>universal), a single architecture (e.g. arm64) only this one.")
+  set(_external_osx_archs ${EXTERNAL_OSX_ARCHITECTURES})
+  list(REMOVE_DUPLICATES _external_osx_archs)
+  list(LENGTH _external_osx_archs _external_osx_archs_count)
+  if(_external_osx_archs_count EQUAL 0)
+    message(FATAL_ERROR "EXTERNAL_OSX_ARCHITECTURES must not be empty (e.g. arm64;x86_64 or arm64).")
+  endif()
+  foreach(_external_osx_arch IN LISTS _external_osx_archs)
+    if(NOT _external_osx_arch MATCHES "^(arm64|x86_64)$")
+      message(FATAL_ERROR "EXTERNAL_OSX_ARCHITECTURES: unsupported architecture '${_external_osx_arch}' (arm64, x86_64).")
+    endif()
+  endforeach()
+  # TRUE: every external contains arm64 and x86_64
+  if(_external_osx_archs_count GREATER 1)
+    set(EXTERNAL_MACOS_UNIVERSAL TRUE)
+  else()
+    set(EXTERNAL_MACOS_UNIVERSAL FALSE)
+  endif()
+  unset(_external_osx_archs)
+  unset(_external_osx_archs_count)
+  unset(_external_osx_arch)
+endif()
+
 function(_external_detect_platform_name out_var)
   # architecture
   set(_arch "${CMAKE_SYSTEM_PROCESSOR}")
   if(WIN32 AND CMAKE_GENERATOR_PLATFORM)
     set(_arch "${CMAKE_GENERATOR_PLATFORM}")
+  endif()
+  if(APPLE)
+    if(EXTERNAL_MACOS_UNIVERSAL)
+      set(_arch "universal")
+    else()
+      set(_arch "${EXTERNAL_OSX_ARCHITECTURES}")
+    endif()
   endif()
   string(TOLOWER "${_arch}" _arch)
   if(_arch MATCHES "^(amd64|x86_64|x64)$")
@@ -103,6 +142,25 @@ if(NOT EXTERNAL_PLATFORM_NAME)
   _external_detect_platform_name(_external_platform_name)
   set(EXTERNAL_PLATFORM_NAME "${_external_platform_name}" CACHE STRING
     "Platform name of the external builds (directory below Build, Stamp and Install), e.g. Win11x64 or Ubuntu2604. Set by the toolchain file for cross compilation.")
+  set(_EXTERNAL_PLATFORM_NAME_DETECTED "${_external_platform_name}" CACHE INTERNAL "")
+  unset(_external_platform_name)
+elseif(APPLE)
+  # macOS: the detected name depends on CMAKE_OSX_DEPLOYMENT_TARGET and
+  # EXTERNAL_OSX_ARCHITECTURES. Follow a change of them, unless the name was set by hand
+  # (a name of an older build directory without _EXTERNAL_PLATFORM_NAME_DETECTED was
+  # detected, if it has the form macOS<version><arch>).
+  _external_detect_platform_name(_external_platform_name)
+  if(NOT EXTERNAL_PLATFORM_NAME STREQUAL _external_platform_name AND
+     (EXTERNAL_PLATFORM_NAME STREQUAL "${_EXTERNAL_PLATFORM_NAME_DETECTED}" OR
+      (NOT DEFINED _EXTERNAL_PLATFORM_NAME_DETECTED AND
+       EXTERNAL_PLATFORM_NAME MATCHES "^macOS[0-9]+(arm64|x64|universal)$")))
+    message(STATUS "External projects: platform ${EXTERNAL_PLATFORM_NAME} changed to ${_external_platform_name} (CMAKE_OSX_DEPLOYMENT_TARGET, EXTERNAL_OSX_ARCHITECTURES)")
+    set_property(CACHE EXTERNAL_PLATFORM_NAME PROPERTY VALUE "${_external_platform_name}")
+    set(EXTERNAL_PLATFORM_NAME "${_external_platform_name}")
+    set(_EXTERNAL_PLATFORM_NAME_DETECTED "${_external_platform_name}" CACHE INTERNAL "")
+  elseif(EXTERNAL_PLATFORM_NAME STREQUAL _external_platform_name)
+    set(_EXTERNAL_PLATFORM_NAME_DETECTED "${_external_platform_name}" CACHE INTERNAL "")
+  endif()
   unset(_external_platform_name)
 endif()
 

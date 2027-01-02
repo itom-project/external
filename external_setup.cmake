@@ -121,6 +121,68 @@ include(external_use_installed)
 message(STATUS "External Dependecies Found:")
 message(STATUS "--------------------------- \n")
 
+# macOS: the externals must not use libraries of Homebrew or MacPorts: they exist only for
+# one architecture, require a newer macOS than EXTERNAL_OSX_DEPLOYMENT_TARGET and are
+# missing on the computers that download the prebuilt externals. The checks below only
+# accept the installed externals (pkg-config: only the .pc files below CMAKE_PREFIX_PATH),
+# restored at the end of this file. lz4 (FLANN), xz and OpenSSL (Python) are built as
+# externals instead.
+if(APPLE)
+    set(_external_saved_ignore_prefix_path "${CMAKE_IGNORE_PREFIX_PATH}")
+    set(_external_saved_pkg_config_libdir "$ENV{PKG_CONFIG_LIBDIR}")
+    list(APPEND CMAKE_IGNORE_PREFIX_PATH ${EXTERNAL_MACOS_IGNORE_PREFIXES})
+    set(ENV{PKG_CONFIG_LIBDIR} "${EXTERNAL_MACOS_EMPTY_PKG_CONFIG_DIR}")
+
+    # an installed library only counts if it contains all architectures (e.g. not after
+    # a universal build that stopped before the merge step)
+    function(_external_macos_complete out_var file)
+        set(${out_var} FALSE PARENT_SCOPE)
+        if(EXISTS "${file}" AND NOT EXTERNAL_FORCE_BUILD)
+            execute_process(COMMAND lipo -archs "${file}" OUTPUT_VARIABLE _archs
+                OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+            separate_arguments(_archs UNIX_COMMAND "${_archs}")
+            foreach(_arch IN LISTS EXTERNAL_OSX_ARCHITECTURES)
+                if(NOT _arch IN_LIST _archs)
+                    return()
+                endif()
+            endforeach()
+            set(${out_var} TRUE PARENT_SCOPE)
+        endif()
+    endfunction()
+
+    set(EXTERNAL_DEPENDENCY_PYTHON "")
+    _external_macos_complete(_external_ok "${EXTERNAL_INSTALL_DIR_OPENSSL}/lib/libssl.dylib")
+    if(_external_ok)
+        message(STATUS "OpenSSL v${EXTERNAL_VERSION_OPENSSL}: yes")
+    else()
+        message(STATUS "OpenSSL v${EXTERNAL_VERSION_OPENSSL}: no")
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        fetch_openssl()
+        compile_openssl()
+        list(APPEND EXTERNAL_DEPENDENCY_PYTHON openssl-host)
+    endif()
+    _external_macos_complete(_external_ok "${EXTERNAL_INSTALL_DIR_XZ}/lib/liblzma.dylib")
+    if(_external_ok)
+        message(STATUS "xz v${EXTERNAL_VERSION_XZ}: yes")
+    else()
+        message(STATUS "xz v${EXTERNAL_VERSION_XZ}: no")
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        fetch_xz()
+        compile_xz()
+        list(APPEND EXTERNAL_DEPENDENCY_PYTHON xz-host)
+    endif()
+    _external_macos_complete(_external_ok "${EXTERNAL_INSTALL_DIR_LZ4}/lib/liblz4.dylib")
+    if(_external_ok)
+        message(STATUS "lz4 v${EXTERNAL_VERSION_LZ4}: yes")
+    else()
+        message(STATUS "lz4 v${EXTERNAL_VERSION_LZ4}: no")
+        set(EXTERNAL_FLAG_BUILD_COMPLETE FALSE)
+        fetch_lz4()
+        compile_lz4()
+    endif()
+    unset(_external_ok)
+endif()
+
 # Python is built first: its python executable (with the pip packages of
 # EXTERNAL_PYTHON_PIP_PACKAGES, e.g. html5lib) is also used to build Qt/QtWebEngine.
 # Like the other externals, Python, libusb and GenICam are only built if they are not
@@ -138,6 +200,9 @@ else()
     message(STATUS "Python v${EXTERNAL_VERSION_PYTHON}: no")
     fetch_python()
     compile_python()
+    if(APPLE AND EXTERNAL_DEPENDENCY_PYTHON)
+        add_dependencies(python-host ${EXTERNAL_DEPENDENCY_PYTHON})
+    endif()
 endif()
 unset(_external_python_exe)
 # itom must not be configured before the external Python is installed (otherwise it
@@ -391,6 +456,9 @@ if(NOT FLANN_FOUND)
     set(EXTERNAL_REBUILD_VTK ON)
     fetch_flann()
     compile_flann()
+    if(TARGET lz4-host)
+        add_dependencies(flann-host lz4-host)
+    endif()
 else(NOT FLANN_FOUND)
     message(STATUS "Flann v${EXTERNAL_VERSION_FLANN}: yes")
 endif(NOT FLANN_FOUND)
@@ -454,7 +522,14 @@ if(EXTERNAL_DEPENDENCY_AFTER_QT)
     unset(_ep)
 endif()
 
-# EXTERNAL_EXPORT (Windows x64): the target external_export removes the files that itom
+if(APPLE)
+    set(CMAKE_IGNORE_PREFIX_PATH "${_external_saved_ignore_prefix_path}")
+    set(ENV{PKG_CONFIG_LIBDIR} "${_external_saved_pkg_config_libdir}")
+    unset(_external_saved_ignore_prefix_path)
+    unset(_external_saved_pkg_config_libdir)
+endif()
+
+# EXTERNAL_EXPORT (Windows x64, macOS): the target external_export removes the files that itom
 # does not need from 3rdParty/<platform> and packs it into one archive, after all external
 # projects are built and installed (see EXTERNAL_EXPORT in cmake/external_macros.cmake):
 #   cmake --build <build dir> --target external_export

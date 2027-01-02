@@ -200,9 +200,16 @@ macro(compile_boost)
 
     # ARM (e.g. Raspberry Pi, Jetson): without architecture=arm, b2 passes -m64 for
     # address-model=64, which aarch64 compilers do not know
-    set(BOOST_ARCH_ARGS "")
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|AARCH64|ARM64)$")
-      set(BOOST_ARCH_ARGS "architecture=arm")
+    set(BOOST_ARCH_ARGS "address-model=64")
+    if(APPLE)
+      # macOS: universal in one build with the -arch flags of all architectures (b2 adds
+      # no -arch or -m64 without architecture and address-model)
+      set(_boost_flags "${EXTERNAL_MACOS_ARCH_FLAGS} ${EXTERNAL_MACOS_MIN_FLAG}")
+      set(BOOST_ARCH_ARGS
+        "cflags=${_boost_flags}" "cxxflags=${_boost_flags}" "linkflags=${_boost_flags}")
+      unset(_boost_flags)
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|AARCH64|ARM64)$")
+      list(INSERT BOOST_ARCH_ARGS 0 "architecture=arm")
     endif()
 
     set(BOOST_CONFIG_ARGS
@@ -217,7 +224,6 @@ macro(compile_boost)
       "--prefix=${EXTERNAL_INSTALL_DIR_BOOST}"
       "toolset=${BOOST_TOOLSET}"
       ${BOOST_ARCH_ARGS}
-      "address-model=64"
       "threading=multi"
       "link=shared"
       "variant=${BOOST_VARIANT}"
@@ -244,7 +250,7 @@ ExternalProject_Add(
     DEPENDS boost-fetch
     CONFIGURE_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR>
       ${Boost_Bootstrap_Command} ${BOOST_CONFIG_ARGS}
-    BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR>
+    BUILD_COMMAND ${EXTERNAL_MACOS_UNIVERSAL_ENV} ${CMAKE_COMMAND} -E chdir <SOURCE_DIR>
       ${Boost_b2_Command} ${BOOST_B2_ARGS} --build-dir=<BINARY_DIR>
     INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
     LOG_BUILD 1

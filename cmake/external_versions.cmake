@@ -74,3 +74,10 @@ set(EXTERNAL_TAG_LIBUSB v${EXTERNAL_VERSION_LIBUSB}-${EXTERNAL_REVISION_LIBUSB_C
 # "libptp2 1.2.0 released". Changing it: check cmake/patches/libptp2.
 set(EXTERNAL_VERSION_LIBPTP2 1.2.0)
 set(EXTERNAL_TAG_LIBPTP2 44e8ca65d8d47e9707f83e82abb5ece6f9018123)
+
+# macOS only: libraries that are taken from the system package manager on Linux and from
+# vcpkg (lz4) or the CPython build (OpenSSL, xz) on Windows. On macOS they are built as
+# universal libraries, since the libraries of Homebrew only exist for one architecture.
+set(EXTERNAL_VERSION_LZ4 1.10.0)
+set(EXTERNAL_VERSION_XZ 5.8.5)
+set(EXTERNAL_VERSION_OPENSSL 3.5.10)

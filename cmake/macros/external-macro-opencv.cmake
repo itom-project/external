@@ -102,8 +102,28 @@ macro(compile_opencv)
     # GLib: gstreamer-1.0.pc requires glib-2.0 and gobject-2.0. If GLib is not a system
     # package (always on macOS), it is built by glib-host and its pkg-config files must be
     # found as well, otherwise OpenCV gets no include directories of GStreamer.
-    set(OPENCV_ENV ${CMAKE_COMMAND} -E env
+    set(OPENCV_ENV ${CMAKE_COMMAND} -E env)
+    if(APPLE)
+      # macOS: no pkg-config files of Homebrew, deployment target
+      set(OPENCV_ENV ${EXTERNAL_MACOS_UNIVERSAL_ENV})
+    endif()
+    list(APPEND OPENCV_ENV
       "PKG_CONFIG_PATH=${FFMPEG_ROOT}/lib/pkgconfig:${EXTERNAL_INSTALL_DIR_GSTREAMER}/lib/pkgconfig:${EXTERNAL_INSTALL_DIR_GLIB}/lib/pkgconfig")
+  endif()
+
+  # macOS: the CPU optimizations (baseline and dispatched SIMD code) depend on the
+  # architecture, so OpenCV is built for the primary architecture here and for the further
+  # ones of a universal build by external_add_macos_arch_steps below. Libraries of Homebrew
+  # (libpng, libjpeg, libtiff, webp, protobuf, ...) are not used, OpenCV builds its own
+  # copies (3rdparty) instead. "|" is turned back into ";" by LIST_SEPARATOR.
+  set(OPENCV_PRIMARY_ARGS "")
+  if(APPLE)
+    external_macos_arch_cache_args(OPENCV_PRIMARY_ARGS ${EXTERNAL_MACOS_PRIMARY_ARCH})
+    list(JOIN EXTERNAL_MACOS_IGNORE_PREFIXES "|" _opencv_ignore_prefixes)
+    list(APPEND OPENCV_PRIMARY_ARGS "-DCMAKE_IGNORE_PREFIX_PATH:STRING=${_opencv_ignore_prefixes}")
+    list(APPEND EXTERNAL_ARGS_OPENCV
+      -DCMAKE_OSX_DEPLOYMENT_TARGET:STRING=${EXTERNAL_OSX_DEPLOYMENT_TARGET})
+    unset(_opencv_ignore_prefixes)
   endif()
 
   ExternalProject_Add(
@@ -120,8 +140,10 @@ macro(compile_opencv)
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     DOWNLOAD_COMMAND ""
     DEPENDS ${EXTERNAL_DEPENDENCY_OPENCV}
+    LIST_SEPARATOR |
     CONFIGURE_COMMAND ${OPENCV_ENV}
-                      ${CMAKE_COMMAND} ${EXTERNAL_ARGS_OPENCV} ${EXTERNAL_SOURCE_PREFIX}/opencv
+                      ${CMAKE_COMMAND} ${EXTERNAL_ARGS_OPENCV} ${OPENCV_PRIMARY_ARGS}
+                      ${EXTERNAL_SOURCE_PREFIX}/opencv
     BUILD_COMMAND ${OPENCV_ENV}
                   ${CMAKE_COMMAND} --build ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE} --parallel ${EXTERNAL_PARALLEL_JOBS}
     INSTALL_COMMAND ${CMAKE_COMMAND} --install ${EXTERNAL_BUILD_PREFIX}/${proj} --config ${EXTERNAL_BUILD_TYPE}
@@ -147,10 +169,16 @@ macro(compile_opencv)
     )
   endif()
 
+  external_add_macos_arch_steps(${proj}
+    SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/opencv
+    CMAKE_ARGS ${EXTERNAL_ARGS_OPENCV}
+    ENV ${OPENCV_ENV})
+
   if(WIN32)
     external_add_cleanup_step(${proj} install-debug)
   else()
-    external_add_cleanup_step(${proj})
+    external_add_cleanup_step(${proj} ${EXTERNAL_MACOS_ARCH_STEPS})
   endif()
   add_to_env(${EXTERNAL_INSTALL_NAME_OPENCV}/lib)
+  unset(OPENCV_PRIMARY_ARGS)
 endmacro()

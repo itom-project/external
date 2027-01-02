@@ -68,6 +68,8 @@ macro(compile_libptp2)
     SOURCE_DIR ${EXTERNAL_SOURCE_PREFIX}/libptp2
     DOWNLOAD_COMMAND ""
     DEPENDS libptp2-fetch
+    CMAKE_CACHE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_CACHE_ARGS}
     CMAKE_ARGS
       ${_libptp2_args}
     BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}

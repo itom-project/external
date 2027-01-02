@@ -48,9 +48,16 @@ macro(compile_flann)
   # as this project). lz4 is taken from vcpkg (MSVC ABI, see vcpkg.json): its
   # pkgconf is used as pkg-config and vcpkg's install tree is searched for
   # liblz4.pc via CMAKE_PREFIX_PATH.
-  # Linux/macOS: lz4 comes from the system package manager.
+  # Linux: lz4 comes from the system package manager.
+  # macOS: lz4 is an external (lz4-host), found via pkg-config in its install tree.
   set(FLANN_DEPENDS flann-fetch)
   set(FLANN_PLATFORM_ARGS "")
+  if( APPLE )
+    list(APPEND FLANN_PLATFORM_ARGS
+      -DCMAKE_PREFIX_PATH:PATH=${EXTERNAL_INSTALL_DIR_LZ4}
+      -DPKG_CONFIG_USE_CMAKE_PREFIX_PATH:BOOL=ON
+    )
+  endif()
   if( WIN32 )
     list(APPEND FLANN_DEPENDS vcpkg-host)
     list(APPEND FLANN_PLATFORM_ARGS
@@ -75,6 +82,8 @@ macro(compile_flann)
     DOWNLOAD_COMMAND ""
     BUILD_COMMAND ${EXTERNAL_CMAKE_BUILD_COMMAND}
     DEPENDS ${FLANN_DEPENDS}
+    CMAKE_CACHE_ARGS
+      ${EXTERNAL_CMAKE_COMMON_CACHE_ARGS}
     CMAKE_ARGS
       ${EXTERNAL_CMAKE_COMMON_ARGS}
       -DCMAKE_INSTALL_PREFIX:PATH=${EXTERNAL_INSTALL_DIR_FLANN}
@@ -104,16 +113,10 @@ macro(compile_flann)
       DEPENDEES install
     )
   elseif( APPLE )
-    # macOS: lz4 comes from Homebrew (/opt/homebrew/include), which Apple Clang does not
-    # search by default. PCL and itom include FLANN's headers, which include <lz4.h>:
-    # copy the headers into FLANN's install tree, as on Windows. The library itself
-    # stays in Homebrew (libflann_cpp references it there).
-    find_path(EXTERNAL_LZ4_INCLUDE_DIR lz4.h
-      HINTS /opt/homebrew/opt/lz4/include /usr/local/opt/lz4/include
-            /opt/homebrew/include /usr/local/include)
-    if(NOT EXTERNAL_LZ4_INCLUDE_DIR)
-      message(FATAL_ERROR "FLANN: lz4.h not found (brew install lz4).")
-    endif()
+    # macOS: PCL and itom include FLANN's headers, which include <lz4.h>: copy the
+    # headers of lz4-host into FLANN's install tree, as on Windows. libflann_cpp
+    # references the library in lz4-host.
+    set(EXTERNAL_LZ4_INCLUDE_DIR ${EXTERNAL_INSTALL_DIR_LZ4}/include)
     ExternalProject_Add_Step(${proj} copy-lz4
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${EXTERNAL_LZ4_INCLUDE_DIR}/lz4.h

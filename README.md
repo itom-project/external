@@ -47,7 +47,7 @@ found elsewhere. System libraries (e.g. OpenGL, X11) are still found in the syst
 The platform name `EXTERNAL_PLATFORM_NAME` is detected from the target system
 (Windows: `Win<10|11><arch>`, e.g. `Win11x64`; Linux: `<ID><VERSION_ID>` from
 `/etc/os-release`, e.g. `Ubuntu2604`, plus the architecture if it is not x86_64; macOS:
-`macOS<version><arch>`). For cross compilation, the toolchain file sets it.
+`macOS<deployment target><arch>`, e.g. `macOS14universal`). For cross compilation, the toolchain file sets it.
 
 | External    | Windows | Linux | Used by                                                       |
 | ----------- | :-----: | :---: | --------------------------------------------------------------|
@@ -151,17 +151,18 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 |                                      |                        | its installation; `3` also delete `Source/<name>` (only the installation in                  |
 |                                      |                        | `3rdParty` is kept); `4` like `3`, and the installed files that itom does not need           |
 |                                      |                        | are removed as well (step `prune`, see [Export](#export))                                    |
-| `EXTERNAL_EXPORT`                    | `OFF`                  | Windows x64: remove the files of the installed externals that itom does not need;            |
+| `EXTERNAL_EXPORT`                    | `OFF`                  | Windows x64, macOS: remove the files of the installed externals that itom does not need;     |
 |                                      |                        | target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
 | `EXTERNAL_DOWNLOAD_PREBUILT`         | `ON`                   | download the prebuilt externals of this platform instead of building them,                   |
 |                                      |                        | if available and `3rdParty/<platform>` does not exist yet,                                   |
 |                                      |                        | see [Prebuilt externals](#prebuilt-externals)                                                |
 | `EXTERNAL_PREBUILT_TAG`              | latest Git tag         | release whose prebuilt externals are downloaded                                              |
 |                                      |                        | (`EXTERNAL_PREBUILT_URL`: `https://github.com/itom-project/external/releases/download`)      |
+| `EXTERNAL_OSX_ARCHITECTURES`         | `arm64;x86_64`         | macOS: architectures of the externals; two build universal binaries (`macOS<ver>universal`)  |
 
 #### Export ####
 
-With `-DEXTERNAL_EXPORT=ON` (Windows x64 only), the installed externals can be passed to
+With `-DEXTERNAL_EXPORT=ON` (Windows x64 and macOS), the installed externals can be passed to
 other developers, so that they do not have to build them themselves:
 
 1. Every external project removes the files of its installation that are neither needed
@@ -178,6 +179,12 @@ other developers, so that they do not have to build them themselves:
    ```powershell
    cmake --build <build dir> --config Release --target external_export
    ```
+
+   macOS: before packing, `script/external_relocate_macho.cmake` makes the installation
+   relocatable: install names into `3rdParty/<platform>` become `@rpath/<name>`, the
+   dependencies and rpaths into it `@loader_path/<relative path>`; changed files are signed
+   again (ad hoc). Dependencies outside the installation that are not part of macOS (e.g.
+   a library of Homebrew) are reported.
 
 Both steps are also available as scripts, e.g. for an existing `3rdParty` folder:
 
@@ -202,12 +209,15 @@ prebuilt externals are published for the current tag and platform, i.e. whether
 exists (e.g. `itom-3rdParty-v5.0.0-dev-Win11x64.tar.xz`, about 600 MB). If so, it is
 downloaded to `<build>/external/Download/itom-3rdParty`, its SHA256 checksum is checked,
 and it is extracted to `3rdParty/<platform>`. The absolute paths of the machine that
-created the archive (in `*.cmake` and `*.pc` files) are replaced by the local path. The
+created the archive (in `*.cmake` and `*.pc` files, on Linux/macOS also in scripts such as
+`bin/*-config` and Python's `_sysconfigdata*.py`) are replaced by the local path. The
 following checks then find the externals and only build those that are missing or have
 another version.
 
 - The download is only done if `3rdParty/<platform>` does not exist or is empty; installed
   externals are never overwritten. Delete or rename the folder to download them again.
+- Prebuilt externals are published for Windows 11 x64 (`Win11x64`) and macOS 14.4 or
+  newer, arm64 and x86_64 (`macOS14universal`).
 - If no archive exists (e.g. on Linux or for a tag without prebuilt externals) or the
   download fails, the externals are built as before.
 - `<tag>` is the latest Git tag of this repository (`git describe --tags --abbrev=0`), or
@@ -430,9 +440,15 @@ streams and V4L2 cameras). Both are found by OpenCV via pkg-config.
 
 ### Building on macOS ###
 
-Adapted on macOS 27 (arm64) with CMake 4.5, Apple Clang 16 and the macOS SDK 15.2. The
-detailed description is part of the itom documentation
+Adapted on macOS 27 (arm64) with CMake 4.5, Apple Clang 21 and Xcode 27. The detailed
+description is part of the itom documentation
 (`itom/docs/userDoc/source/02_installation/build_osx.rst`).
+
+The externals are built as **universal binaries** for Apple Silicon and Intel Macs
+(`EXTERNAL_OSX_ARCHITECTURES`, default `arm64;x86_64`) with the minimum macOS version
+`CMAKE_OSX_DEPLOYMENT_TARGET` (default of itomProject: 14.4, the minimum of Qt 6.12).
+The platform name is `macOS<deployment target major version><arch>`, e.g.
+`macOS14universal` (or `macOS14arm64` with `-DEXTERNAL_OSX_ARCHITECTURES=arm64`).
 
 #### Requirements ####
 
@@ -443,12 +459,16 @@ detailed description is part of the itom documentation
       sudo xcodebuild -license accept
       xcodebuild -downloadComponent MetalToolchain
 
-* Build tools and libraries from [Homebrew](https://brew.sh):
+* **Rosetta 2** on Apple Silicon: the x86_64 builds run their configure checks as Intel
+  programs:
+
+      softwareupdate --install-rosetta --agree-to-license
+
+* Build tools from [Homebrew](https://brew.sh) (no libraries of Homebrew are used, see
+  below):
 
       # build tools
       brew install cmake git ninja meson nasm pkgconf
-      # FFmpeg (x264, x265), FLANN (lz4), Python (OpenSSL, xz, zstd)
-      brew install x264 x265 lz4 openssl@3 xz zstd
       # QtWebEngine
       brew install gperf bison flex node
       # FFTW (generation of the codelets with OCaml)
@@ -459,13 +479,35 @@ detailed description is part of the itom documentation
     cmake -S itomProject -B itomProject/build -DCMAKE_BUILD_TYPE=Release
     cmake --build itomProject/build --parallel 1
 
-The platform name is `macOS<major version><arch>`, e.g. `macOS15arm64`.
-
 #### macOS specific behaviour ####
 
-* Python is configured with `--with-openssl=$(brew --prefix openssl@3)` (Homebrew's
-  `openssl@3` is keg-only); another OpenSSL can be set with `EXTERNAL_PYTHON_OPENSSL_ROOT`.
-  Without OpenSSL, Python has no `ssl` module and pip cannot install the packages.
+* **No libraries of Homebrew or MacPorts**: they exist for one architecture only, are
+  built for the running macOS and are missing on the computers that download the
+  externals. `/opt/homebrew`, `/usr/local` and `/opt/local` are ignored by all CMake
+  projects (`CMAKE_IGNORE_PREFIX_PATH`) and pkg-config only finds the `.pc` files of the
+  externals (`PKG_CONFIG_LIBDIR`). Instead:
+  * lz4 (FLANN), xz (Python's `lzma`) and OpenSSL (Python's `ssl`, `hashlib`) are built as
+    additional externals (macOS only),
+  * GLib builds PCRE2 from its subproject, Python uses its bundled libmpdec, Qt, OpenCV and
+    PCL their bundled copies of libpng, libjpeg, ... (or are built without them).
+* **Universal builds**:
+  * Qt/QtWebEngine, Python (`--enable-universalsdk --with-universal-archs=universal2`),
+    Boost, GLib, GStreamer, lz4, VTK, PCL and the other CMake externals are built for both
+    architectures in one build.
+  * FFmpeg, FFTW, OpenCV, OpenSSL and xz select their (SIMD) code per architecture when
+    they are configured: they are built for the architecture of the build machine and then
+    for the other one (`<build>/<project>-<arch>`, installed into a staging folder), which
+    is merged with `lipo` (`script/external_lipo_merge.cmake`; headers that differ, e.g.
+    generated configuration headers, are combined with `#if` per architecture).
+  * The pip packages of Python are installed for the build machine; the step
+    `universal-wheels-<arch>` downloads the wheels of the same versions for the other
+    architecture and merges them (`script/external_python_universal.py`). A package whose
+    binaries require a newer macOS than the deployment target, or without a wheel of its
+    version for the other architecture (e.g. opencv-python 5.1.0.95: macOS 15 only), is
+    replaced by the newest older version with wheels for both architectures; a package
+    with only a pure Python wheel for the other architecture by that wheel.
+* FFmpeg is built under the LGPL (without x264, x265 and `--enable-nonfree`) and only as
+  shared libraries, since the externals are distributed.
 * Qt: without Xcode (Command Line Tools only), Qt is configured with
   `-DQT_NO_XCODE_MIN_VERSION_CHECK=ON` (otherwise "Can't determine Xcode version");
   only QtWebEngine requires Xcode.
@@ -478,12 +520,11 @@ The platform name is `macOS<major version><arch>`, e.g. `macOS15arm64`.
 * GenICam: binary package `Mac64_Universal`.
 * OpenCV: the pkg-config directory of glib-host is part of its `PKG_CONFIG_PATH`
   (gstreamer-1.0.pc requires glib-2.0).
-* FLANN: `lz4.h` and `lz4hc.h` are copied from Homebrew's lz4 into FLANN's include
-  directory, as on Windows (Apple Clang does not search the Homebrew prefix).
-* PCL is built without OpenMP (not part of Apple Clang); PCL's Homebrew libomp fallback
-  is disabled (`USE_HOMEBREW_FALLBACK=OFF`), it sets the flags even without libomp.
-* Libraries found in the Homebrew prefix (x264, x265, lz4, xz, zstd, ...) are linked from
-  there. The installation is not relocatable: the step `relocate` only handles ELF files.
+* FLANN: `lz4.h` and `lz4hc.h` are copied from lz4-host into FLANN's include directory,
+  as on Windows.
+* PCL is built without OpenMP (not part of Apple Clang) and without `-march=native`; PCL's
+  Homebrew libomp fallback is disabled (`USE_HOMEBREW_FALLBACK=OFF`), it sets the flags
+  even without libomp.
 
 
 ### Recognition ###

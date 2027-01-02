@@ -67,6 +67,23 @@ macro(compile_ffmpeg)
     --enable-libx264
     --enable-libx265
     --disable-avx512)
+  # macOS: the externals are distributed (EXTERNAL_EXPORT), so FFmpeg is built under the
+  # LGPL: without x264/x265 (GPL) and --enable-nonfree, only shared libraries. The
+  # encoders of the system (VideoToolbox) remain available. One build per architecture,
+  # merged with lipo (assembler code and configure results depend on the architecture).
+  if(APPLE)
+    list(REMOVE_ITEM FFMPEG_CONFIGURE_ARGS
+      --enable-nonfree --enable-gpl --enable-libx264 --enable-libx265 --enable-static)
+    list(APPEND FFMPEG_CONFIGURE_ARGS --disable-static)
+  endif()
+
+  # deployment target of the build of the primary architecture (the further
+  # architectures get it with -arch, see below)
+  set(_ffmpeg_primary_args "")
+  if(APPLE)
+    set(_ffmpeg_primary_args
+      --extra-cflags=${EXTERNAL_MACOS_MIN_FLAG} --extra-ldflags=${EXTERNAL_MACOS_MIN_FLAG})
+  endif()
 
   if(EXTERNAL_BUILD_TYPE STREQUAL "Debug")
     list(APPEND FFMPEG_CONFIGURE_ARGS
@@ -92,12 +109,50 @@ macro(compile_ffmpeg)
     BINARY_DIR ${EXTERNAL_BUILD_PREFIX}/${proj}
     DOWNLOAD_COMMAND ""
     DEPENDS ffmpeg-fetch
-    CONFIGURE_COMMAND ${EXTERNAL_SOURCE_PREFIX}/ffmpeg/configure ${FFMPEG_CONFIGURE_ARGS}
-    BUILD_COMMAND ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS}
+    CONFIGURE_COMMAND ${EXTERNAL_MACOS_UNIVERSAL_ENV}
+      ${EXTERNAL_SOURCE_PREFIX}/ffmpeg/configure ${FFMPEG_CONFIGURE_ARGS} ${_ffmpeg_primary_args}
+    BUILD_COMMAND ${EXTERNAL_MACOS_UNIVERSAL_ENV}
+      ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS}
     INSTALL_COMMAND ${EXTERNAL_MAKE_EXECUTABLE} install
     )
 
-  external_add_cleanup_step(${proj})
+  # macOS universal: the further architectures are cross compiled in
+  # <build>/ffmpeg-host-<arch>, installed into a staging folder and merged with lipo
+  if(APPLE AND EXTERNAL_MACOS_UNIVERSAL)
+    foreach(_ffmpeg_arch IN LISTS EXTERNAL_MACOS_SECONDARY_ARCHS)
+      set(_ffmpeg_dir ${EXTERNAL_BUILD_PREFIX}/${proj}-${_ffmpeg_arch})
+      set(_ffmpeg_stage ${EXTERNAL_BUILD_PREFIX}/${proj}-${_ffmpeg_arch}-stage)
+      set(_ffmpeg_cpu ${_ffmpeg_arch})
+      if(_ffmpeg_arch STREQUAL "arm64")
+        set(_ffmpeg_cpu aarch64)
+      endif()
+      ExternalProject_Add_Step(${proj} build-${_ffmpeg_arch}
+        COMMAND ${CMAKE_COMMAND} -E rm -rf ${_ffmpeg_dir} ${_ffmpeg_stage}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${_ffmpeg_dir}
+        COMMAND ${CMAKE_COMMAND} -E chdir ${_ffmpeg_dir} ${EXTERNAL_MACOS_UNIVERSAL_ENV}
+          ${EXTERNAL_SOURCE_PREFIX}/ffmpeg/configure ${FFMPEG_CONFIGURE_ARGS}
+          --enable-cross-compile --target-os=darwin --arch=${_ffmpeg_cpu}
+          "--extra-cflags=-arch ${_ffmpeg_arch} ${EXTERNAL_MACOS_MIN_FLAG}"
+          "--extra-ldflags=-arch ${_ffmpeg_arch} ${EXTERNAL_MACOS_MIN_FLAG}"
+        COMMAND ${CMAKE_COMMAND} -E chdir ${_ffmpeg_dir} ${EXTERNAL_MACOS_UNIVERSAL_ENV}
+          ${EXTERNAL_MAKE_EXECUTABLE} -j${EXTERNAL_PARALLEL_JOBS}
+        COMMAND ${CMAKE_COMMAND} -E chdir ${_ffmpeg_dir} ${EXTERNAL_MAKE_EXECUTABLE} install DESTDIR=${_ffmpeg_stage}
+        WORKING_DIRECTORY ${EXTERNAL_BUILD_PREFIX}
+        COMMENT "Building '${proj}' for ${_ffmpeg_arch}"
+        DEPENDEES install
+        USES_TERMINAL 1
+      )
+      external_add_macos_merge_step(${proj} ${_ffmpeg_arch} ${_ffmpeg_stage}
+        build-${_ffmpeg_arch})
+    endforeach()
+    unset(_ffmpeg_arch)
+    unset(_ffmpeg_cpu)
+    unset(_ffmpeg_dir)
+    unset(_ffmpeg_stage)
+  endif()
+
+  external_add_cleanup_step(${proj} ${EXTERNAL_MACOS_ARCH_STEPS})
   add_to_env(${EXTERNAL_INSTALL_NAME_FFMPEG}/lib)
+  unset(_ffmpeg_primary_args)
 
 endmacro()

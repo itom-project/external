@@ -79,6 +79,7 @@ macro(compile_vtk)
     CMAKE_CACHE_ARGS
       # list valued: must go through the cache args to survive the ';'
       -DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}
+      ${EXTERNAL_CMAKE_COMMON_CACHE_ARGS}
     CMAKE_ARGS
       ${_vtk_args}
     #INSTALL_COMMAND make install

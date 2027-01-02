@@ -106,6 +106,21 @@ macro(compile_qt)
       list(APPEND QT_EXTRA_CMAKE_ARGS "-DQT_NO_XCODE_MIN_VERSION_CHECK=ON")
     endif()
     unset(_qt_xcodebuild_result)
+    # Universal build (arm64 and x86_64, QtWebEngine builds Chromium per architecture and
+    # merges it with lipo) for EXTERNAL_OSX_DEPLOYMENT_TARGET. Libraries of Homebrew or
+    # MacPorts (libpng, libjpeg, freetype, harfbuzz, pcre2, zstd, ...) must not be used:
+    # they are single architecture and missing on the computers that download the
+    # externals. Qt uses its bundled copies instead.
+    # "|" is turned back into ";" by LIST_SEPARATOR below
+    list(JOIN EXTERNAL_OSX_ARCHITECTURES "|" _qt_archs)
+    list(JOIN EXTERNAL_MACOS_IGNORE_PREFIXES "|" _qt_ignore_prefixes)
+    list(APPEND QT_EXTRA_CMAKE_ARGS
+      "-DCMAKE_OSX_ARCHITECTURES=${_qt_archs}"
+      "-DCMAKE_OSX_DEPLOYMENT_TARGET=${EXTERNAL_OSX_DEPLOYMENT_TARGET}"
+      "-DCMAKE_IGNORE_PREFIX_PATH=${_qt_ignore_prefixes}"
+      "-DFEATURE_pkg_config=OFF")
+    unset(_qt_archs)
+    unset(_qt_ignore_prefixes)
   endif()
   # Use the Python built by python-host (compile_python(), built before Qt): it has
   # the packages required by QtWebEngine (e.g. html5lib), and Chromium's build is
