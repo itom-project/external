@@ -18,17 +18,17 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v4.1.0 (2021-03-05),
+# Versions of the external dependencies of the itom release v4.2.0 (2022-07-14),
 # Windows x64 setup, compiled with Visual Studio 2017 (vc141).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
 # (itom_development_VS2017_Qt5.12.6_x64).
 
 # Python: setup
-set(EXTERNAL_VERSION_PYTHON 3.8.7)
+set(EXTERNAL_VERSION_PYTHON 3.8.10)
 
 # NumPy: setup
-set(EXTERNAL_VERSION_NUMPY 1.20.1)
+set(EXTERNAL_VERSION_NUMPY 1.23.1)
 
 # Qt: setup
 set(EXTERNAL_VERSION_QT 5.12.6)
@@ -61,6 +61,6 @@ set(EXTERNAL_VERSION_FFTW 3.3.7)
 set(EXTERNAL_VERSION_FFTW_FLOAT 3.3.5)
 
 # GenApi (GenICam): setup
-set(EXTERNAL_VERSION_GENAPI 3.2.0)
+set(EXTERNAL_VERSION_GENAPI 3.3.0)
 
 # libusb: used by the plugin LibUSB, version not known
