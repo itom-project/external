@@ -1,7 +1,7 @@
-# itom-external: dependencies of itom v1.0.14 #
+# itom-external: dependencies of itom v1.1.0 #
 
 This commit documents the versions of the external dependencies of the **itom** release
-v1.0.14 (2013-09-02). They are defined in `cmake/external_versions.cmake`.
+v1.1.0 (2014-01-27). They are defined in `cmake/external_versions.cmake`.
 
 The release was compiled with Visual Studio 2010 (vc100). The versions apply to the Windows
 x64 setup.
@@ -18,10 +18,11 @@ x64 setup.
 | Qhull      | 6.2.0    | kit    | `2011.1` of https://github.com/qhull/qhull              |
 | VTK        | 5.8.0    | kit    | `v5.8.0` of https://gitlab.kitware.com/vtk/vtk          |
 | PCL        | 1.6.0    | setup  | `pcl-1.6.0` of https://github.com/PointCloudLibrary/pcl |
+| GLEW       | 1.9.0    | setup  | `glew-1.9.0` of https://github.com/nigels-com/glew      |
 
 Source of the version:
 
-* setup: read from the files of the released setup of itom v1.0.14
+* setup: read from the files of the released setup of itom v1.1.0
 * kit: taken from `PCL-1.6.0-AllInOne-msvc2010-win64`, which was used to compile the release
 
 This commit does not contain a superbuild: the CMake files of the current externals
