@@ -24,7 +24,9 @@
 # generated in the build step of fftw-fetch by script/fftw_generate_codelets.py, which
 # builds the OCaml code generator genfft and runs it according to the rules of the FFTW
 # Makefile.am files (no autotools or make required). OCaml (ocamlbuild, ocamlfind and the
-# package num) is either found on PATH or in the current switch of opam (Windows).
+# package num) is either found on PATH or in the current switch of opam (Windows). Linux:
+# if neither is found, OCaml is built from source (compile_ocaml_tools(), see
+# external-macro-ocaml.cmake).
 #
 get_filename_component(EXTERNAL_FFTW_GENERATOR_SCRIPT
   "${CMAKE_CURRENT_LIST_DIR}/../../script/fftw_generate_codelets.py" ABSOLUTE)
@@ -37,7 +39,15 @@ macro(fetch_fftw)
   find_program(EXTERNAL_OPAM_EXECUTABLE opam
     HINTS "$ENV{LOCALAPPDATA}/Microsoft/WinGet/Links" ${_fftw_opam_dirs})
   unset(_fftw_opam_dirs)
-  if(NOT EXTERNAL_OCAMLBUILD_EXECUTABLE AND NOT EXTERNAL_OPAM_EXECUTABLE)
+  set(_fftw_env "")
+  set(_fftw_depends "")
+  if(NOT EXTERNAL_OCAMLBUILD_EXECUTABLE AND NOT EXTERNAL_OPAM_EXECUTABLE
+     AND UNIX AND NOT APPLE)
+    message(STATUS "FFTW: ocamlbuild not found, OCaml ${EXTERNAL_VERSION_OCAML} is built from source to generate the codelets")
+    compile_ocaml_tools()
+    set(_fftw_env ${EXTERNAL_OCAML_TOOLS_ENV})
+    set(_fftw_depends ocamlbuild-tool num-tool)
+  elseif(NOT EXTERNAL_OCAMLBUILD_EXECUTABLE AND NOT EXTERNAL_OPAM_EXECUTABLE)
     message(FATAL_ERROR "FFTW: neither ocamlbuild nor opam found. OCaml is required to "
       "generate the FFT codelets (see the requirements in external/README.md), or disable "
       "FFTW with -DEXTERNAL_WITH_FFTW=OFF.")
@@ -56,13 +66,19 @@ macro(fetch_fftw)
     GIT_TAG fftw-${EXTERNAL_VERSION_FFTW}
     GIT_SHALLOW TRUE
     GIT_CONFIG ${EXTERNAL_GIT_CONFIG}
+    DEPENDS ${_fftw_depends}
+    # GCC/Clang: flags of the AVX2 codelets (see cmake/patches/fftw/fftw-fixes.cmake)
+    PATCH_COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=<SOURCE_DIR>
+      -P ${EXTERNAL_ROOT_DIR}/cmake/patches/fftw/fftw-fixes.cmake
     CONFIGURE_COMMAND ""
-    BUILD_COMMAND ${Python3_EXECUTABLE} ${EXTERNAL_FFTW_GENERATOR_SCRIPT}
+    BUILD_COMMAND ${_fftw_env} ${Python3_EXECUTABLE} ${EXTERNAL_FFTW_GENERATOR_SCRIPT}
       --source ${EXTERNAL_SOURCE_PREFIX}/fftw ${_fftw_opam_arg} --jobs ${EXTERNAL_PARALLEL_JOBS}
     USES_TERMINAL_BUILD 1
     INSTALL_COMMAND ${CMAKE_COMMAND} -E echo "Skipping install step."
   )
   unset(_fftw_opam_arg)
+  unset(_fftw_env)
+  unset(_fftw_depends)
 endmacro()
 
 

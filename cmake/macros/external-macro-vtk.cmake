@@ -61,6 +61,12 @@ macro(compile_vtk)
     ${VTK_MODULE_DEFAULTS}
     #-C ${try_run_results_file}
   )
+  # Linux: the RUNPATH of VTK is only $ORIGIN, so its Qt modules (e.g. GUISupportQt) would
+  # only find the Qt of the externals with LD_LIBRARY_PATH. With the directories of the
+  # linked libraries, the step 'relocate' makes them relative ($ORIGIN/../../qt-<ver>/lib).
+  if(UNIX AND NOT APPLE)
+    list(APPEND _vtk_args -DCMAKE_INSTALL_RPATH_USE_LINK_PATH:BOOL=ON)
+  endif()
   ExternalProject_Add(
     ${proj}
     INSTALL_DIR ${EXTERNAL_INSTALL_DIR_VTK}

@@ -67,14 +67,22 @@ macro(compile_ffmpeg)
     --enable-libx264
     --enable-libx265
     --disable-avx512)
-  # macOS: the externals are distributed (EXTERNAL_EXPORT), so FFmpeg is built under the
-  # LGPL: without x264/x265 (GPL) and --enable-nonfree, only shared libraries. The
-  # encoders of the system (VideoToolbox) remain available. One build per architecture,
+  # macOS, and Linux with EXTERNAL_EXPORT: the externals are distributed, so FFmpeg is
+  # built under the LGPL: without x264/x265 (GPL) and --enable-nonfree (a build with
+  # --enable-nonfree must not be distributed at all), only shared libraries. macOS: the
+  # encoders of the system (VideoToolbox) remain available; one build per architecture,
   # merged with lipo (assembler code and configure results depend on the architecture).
-  if(APPLE)
+  if(APPLE OR EXTERNAL_EXPORT)
     list(REMOVE_ITEM FFMPEG_CONFIGURE_ARGS
       --enable-nonfree --enable-gpl --enable-libx264 --enable-libx265 --enable-static)
     list(APPEND FFMPEG_CONFIGURE_ARGS --disable-static)
+  endif()
+  # Linux: the libraries and programs of FFmpeg have no RUNPATH, so e.g. libavformat would
+  # only find libavcodec with LD_LIBRARY_PATH. The absolute rpath is made relative
+  # ($ORIGIN) by the step 'relocate' (external_add_relocate_step).
+  if(UNIX AND NOT APPLE)
+    list(APPEND FFMPEG_CONFIGURE_ARGS
+      --extra-ldflags=-Wl,-rpath,${EXTERNAL_INSTALL_DIR_FFMPEG}/lib)
   endif()
 
   # deployment target of the build of the primary architecture (the further

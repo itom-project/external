@@ -147,7 +147,7 @@ if(NOT EXTERNAL_CLEAN_BUILD MATCHES "^[1234]$")
   message(FATAL_ERROR "EXTERNAL_CLEAN_BUILD must be 1, 2, 3 or 4, got '${EXTERNAL_CLEAN_BUILD}'.")
 endif()
 
-# EXTERNAL_EXPORT (Windows x64 and macOS): prepare the installed externals to be passed to
+# EXTERNAL_EXPORT (Windows x64, Linux and macOS): prepare the installed externals to be passed to
 # other developers, so that they do not have to build them themselves:
 #  - every external project removes the files of its installation that are neither needed
 #    for the configuration nor for the build of itom, nor at runtime, directly after its
@@ -158,10 +158,14 @@ endif()
 #      cmake --build <build dir> --target external_export
 #  - macOS: the target external_export also makes the Mach-O files relocatable before
 #    packing (script/external_relocate_macho.cmake)
+#  - Linux: the ELF files are already relocatable (step 'relocate', $ORIGIN); the target
+#    external_export checks that they find their dependencies without LD_LIBRARY_PATH
+#    (script/external_check_elf.cmake)
+#  - macOS and Linux: FFmpeg is built under the LGPL (see external-macro-ffmpeg.cmake)
 option(EXTERNAL_EXPORT
-  "Windows x64 and macOS: remove files of the installed externals that itom does not need, target external_export packs 3rdParty/<platform> into one archive." OFF)
-if(EXTERNAL_EXPORT AND NOT (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8) AND NOT APPLE)
-  message(WARNING "EXTERNAL_EXPORT is only supported for Windows x64 and macOS, it is ignored.")
+  "Windows x64, Linux and macOS: remove files of the installed externals that itom does not need, target external_export packs 3rdParty/<platform> into one archive." OFF)
+if(EXTERNAL_EXPORT AND WIN32 AND NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+  message(WARNING "EXTERNAL_EXPORT is only supported for Windows x64, Linux and macOS, it is ignored.")
   set(EXTERNAL_EXPORT OFF)
 endif()
 
@@ -563,6 +567,7 @@ include(macros/external-macro-opencv)
 
 include(macros/external-macro-qt)
 include(macros/external-macro-glew)
+include(macros/external-macro-ocaml)
 include(macros/external-macro-fftw)
 include(macros/external-macro-eigen)
 include(macros/external-macro-vtk)

@@ -529,7 +529,7 @@ if(APPLE)
     unset(_external_saved_pkg_config_libdir)
 endif()
 
-# EXTERNAL_EXPORT (Windows x64, macOS): the target external_export removes the files that itom
+# EXTERNAL_EXPORT (Windows x64, Linux, macOS): the target external_export removes the files that itom
 # does not need from 3rdParty/<platform> and packs it into one archive, after all external
 # projects are built and installed (see EXTERNAL_EXPORT in cmake/external_macros.cmake):
 #   cmake --build <build dir> --target external_export

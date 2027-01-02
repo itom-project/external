@@ -46,6 +46,8 @@ PKGS_QT=(libglib2.0-dev libfontconfig1-dev libfreetype-dev libdbus-1-dev
 PKGS_WEBENGINE=(gperf nodejs python3-html5lib libnss3-dev libxshmfence-dev libxkbfile-dev
     libxcomposite-dev libxdamage-dev libxrandr-dev libxtst-dev libxss-dev libasound2-dev
     libpulse-dev libcups2-dev libpci-dev libxcb-dri3-dev libxcursor-dev)
+# optional: without them, OCaml is built from source to generate the FFTW codelets
+# (about 3 minutes, see external/cmake/macros/external-macro-ocaml.cmake)
 PKGS_FFTW=(ocaml-nox ocamlbuild ocaml-findlib libnum-ocaml-dev)
 
 usage() {
@@ -121,18 +123,34 @@ is_positive_int "${JOBS}" || die "--jobs must be a positive integer, got '${JOBS
 # 1. Ubuntu packages
 # ---------------------------------------------------------------------------------------
 PACKAGES=("${PKGS_TOOLS[@]}" "${PKGS_FFMPEG[@]}" "${PKGS_FLANN[@]}" "${PKGS_LIBUSB[@]}"
-    "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}" "${PKGS_WEBENGINE[@]}" "${PKGS_FFTW[@]}")
+    "${PKGS_PYTHON_BOOST[@]}" "${PKGS_QT[@]}" "${PKGS_WEBENGINE[@]}")
 
 for tool in cmake git python3; do
     command -v "${tool}" >/dev/null 2>&1 || die "'${tool}' not found (e.g. sudo apt install ${tool})"
 done
 
+is_installed() {
+    dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"
+}
+
 MISSING=()
 for pkg in "${PACKAGES[@]}"; do
-    if ! dpkg-query -W -f='${Status}' "${pkg}" 2>/dev/null | grep -q "install ok installed"; then
-        MISSING+=("${pkg}")
-    fi
+    is_installed "${pkg}" || MISSING+=("${pkg}")
 done
+
+# optional packages: installed with --install-deps, otherwise OCaml is built from source
+MISSING_OPTIONAL=()
+for pkg in "${PKGS_FFTW[@]}"; do
+    is_installed "${pkg}" || MISSING_OPTIONAL+=("${pkg}")
+done
+if [[ ${#MISSING_OPTIONAL[@]} -gt 0 ]]; then
+    if [[ ${INSTALL_DEPS} -eq 1 ]]; then
+        MISSING+=("${MISSING_OPTIONAL[@]}")
+    else
+        echo "Optional packages for FFTW not installed (OCaml is built from source instead):"
+        printf '  %s\n' "${MISSING_OPTIONAL[@]}"
+    fi
+fi
 
 if [[ ${#MISSING[@]} -gt 0 ]]; then
     echo "Missing Ubuntu packages (${#MISSING[@]}):"

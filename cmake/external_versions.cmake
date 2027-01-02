@@ -54,6 +54,12 @@ set(EXTERNAL_VERSION_PCL 1.15.1)
 
 # FFTW: tag fftw-<version> of github.com/FFTW/fftw3
 set(EXTERNAL_VERSION_FFTW 3.3.11)
+# Linux: OCaml tools to generate the FFTW codelets, built if ocamlbuild is not installed
+# (see external-macro-ocaml.cmake; tags <version>, findlib-<version>, <version>, v<version>)
+set(EXTERNAL_VERSION_OCAML 5.5.2)
+set(EXTERNAL_VERSION_OCAMLFIND 1.9.8)
+set(EXTERNAL_VERSION_OCAMLBUILD 0.16.1)
+set(EXTERNAL_VERSION_OCAML_NUM 1.6)
 
 # GenICam: version of the EMVA GenICam package (GenICam_Package_<version>.zip) and of
 # the GenApi reference implementation contained in it. The source code of the reference

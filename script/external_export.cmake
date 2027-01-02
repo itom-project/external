@@ -2,7 +2,9 @@
 # other developers, so that they do not have to build the externals themselves:
 #
 # 1. removes the files that are not needed (script/external_prune_install.cmake);
-#    macOS: makes the Mach-O files relocatable (script/external_relocate_macho.cmake)
+#    macOS: makes the Mach-O files relocatable (script/external_relocate_macho.cmake);
+#    Linux: checks that the ELF files find their dependencies without LD_LIBRARY_PATH and
+#    lists the packages of the system they need (script/external_check_elf.cmake)
 # 2. packs the whole folder 3rdParty/<platform> into one archive, by default
 #    3rdParty/itom-3rdParty-<tag>-<platform>.tar.xz, and writes its SHA256 checksum to
 #    <archive>.sha256. <tag> is the latest Git tag of the external repository (git describe
@@ -20,6 +22,7 @@
 #   -DGIT_TAG=<tag>                  tag in the default archive name (default: latest Git
 #                                    tag of the external repository)
 #   -DPRUNE=OFF                      do not remove files before packing (default ON)
+#   -DCHECK_ELF=OFF                  Linux: do not check the ELF files (default ON)
 #   -DCOMPRESSION=XZ|Zstd|GZip|None  compression (default XZ: the smallest archive)
 #   -DCOMPRESSION_LEVEL=<0..9>       compression level (default 9)
 #   -DTHREADS=<n>                    compression threads, 0: all cores (default 0,
@@ -115,6 +118,18 @@ if(CMAKE_HOST_APPLE)
     RESULT_VARIABLE _result)
   if(NOT _result EQUAL 0)
     message(FATAL_ERROR "external_export: making the Mach-O files relocatable failed.")
+  endif()
+endif()
+
+# Linux: the ELF files are relocatable by the step 'relocate' ($ORIGIN); check that they find
+# their dependencies without LD_LIBRARY_PATH and list the packages of the system they need
+if(CMAKE_HOST_UNIX AND NOT CMAKE_HOST_APPLE AND NOT CHECK_ELF STREQUAL "OFF")
+  execute_process(
+    COMMAND ${CMAKE_COMMAND} -DINSTALL_PREFIX=${INSTALL_PREFIX}
+      -P ${CMAKE_CURRENT_LIST_DIR}/external_check_elf.cmake
+    RESULT_VARIABLE _result)
+  if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "external_export: checking the ELF files failed.")
   endif()
 endif()
 

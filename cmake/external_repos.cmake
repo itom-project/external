@@ -42,6 +42,11 @@ set(EXTERNAL_REPO_PCL https://github.com/PointCloudLibrary/pcl.git)
 # FFTW: the git repository does not contain the generated codelets, they are generated
 # by script/fftw_generate_codelets.py (OCaml required).
 set(EXTERNAL_REPO_FFTW https://github.com/FFTW/fftw3.git)
+# Linux: OCaml tools for the generation of the FFTW codelets (external-macro-ocaml.cmake)
+set(EXTERNAL_REPO_OCAML https://github.com/ocaml/ocaml.git)
+set(EXTERNAL_REPO_OCAMLFIND https://github.com/ocaml/ocamlfind.git)
+set(EXTERNAL_REPO_OCAMLBUILD https://github.com/ocaml/ocamlbuild.git)
+set(EXTERNAL_REPO_OCAML_NUM https://github.com/ocaml/num.git)
 set(EXTERNAL_REPO_LIBUSB https://github.com/libusb/libusb-cmake.git)
 set(EXTERNAL_REPO_LIBPTP2 https://github.com/emsi/libptp2.git)
 # Release Cycle of GeniCam probably related to Debian: So probably Month 04 and yearly Releases 3->2023, 4->2024

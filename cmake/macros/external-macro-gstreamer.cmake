@@ -135,6 +135,13 @@ macro(compile_gstreamer)
   set(GSTREAMER_DEPENDS gstreamer-fetch)
   if(APPLE)
     set(GSTREAMER_ENV ${EXTERNAL_MACOS_UNIVERSAL_FLAGS_ENV})
+  elseif(UNIX)
+    # Linux: meson removes its own rpaths at installation, so the libraries, plugins and
+    # programs of GStreamer would find its libraries only with LD_LIBRARY_PATH (or take
+    # the GStreamer of the system). Rpaths of LDFLAGS are kept; the step 'relocate' makes
+    # them relative ($ORIGIN, $ORIGIN/..).
+    set(GSTREAMER_ENV ${CMAKE_COMMAND} -E env
+      "LDFLAGS=-Wl,-rpath,${EXTERNAL_INSTALL_DIR_GSTREAMER}/lib")
   endif()
   if(TARGET glib-host OR APPLE)
     # no system GLib: use glib-host

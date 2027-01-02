@@ -211,6 +211,11 @@ macro(compile_boost)
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|AARCH64|ARM64)$")
       list(INSERT BOOST_ARCH_ARGS 0 "architecture=arm")
     endif()
+    # Linux: b2 sets no RUNPATH, so e.g. libboost_log would only find libboost_thread
+    # with LD_LIBRARY_PATH. The step 'relocate' makes the absolute rpath relative ($ORIGIN).
+    if(NOT APPLE)
+      list(APPEND BOOST_ARCH_ARGS "linkflags=-Wl,-rpath,${EXTERNAL_INSTALL_DIR_BOOST}/lib")
+    endif()
 
     set(BOOST_CONFIG_ARGS
       "--with-toolset=${BOOST_TOOLSET}"

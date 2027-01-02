@@ -78,7 +78,11 @@ FFTW is built from the tag `fftw-3.3.11` of
 the FFT codelets: before the CMake configure step, `script/fftw_generate_codelets.py` builds
 the OCaml code generator `genfft` and generates the codelets according to the rules of the
 FFTW `Makefile.am` files (no autotools or make required, but OCaml, see the requirements
-of [Windows](#requirements) and [Ubuntu](#required-packages)). The double (`fftw3`) and single
+of [Windows](#requirements) and [Ubuntu](#required-packages)). On Linux, if `ocamlbuild`
+is not installed, OCaml 5.5.2, findlib, ocamlbuild and num are built from source (about
+3 minutes, targets `ocaml-tool`, `findlib-tool`, `ocamlbuild-tool`, `num-tool`) and
+installed into the build directory (`Build/<platform>/ocaml-tools`), not into `3rdParty`:
+they are only needed to generate the codelets. The double (`fftw3`) and single
 precision libraries (`fftw3f`) are built, each including the thread functions. FFTW is
 licensed under the GPL: it is only installed to `3rdParty` for the plugins that use it and
 is not part of the itom packages.
@@ -151,7 +155,7 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 |                                      |                        | its installation; `3` also delete `Source/<name>` (only the installation in                  |
 |                                      |                        | `3rdParty` is kept); `4` like `3`, and the installed files that itom does not need           |
 |                                      |                        | are removed as well (step `prune`, see [Export](#export))                                    |
-| `EXTERNAL_EXPORT`                    | `OFF`                  | Windows x64, macOS: remove the files of the installed externals that itom does not need;     |
+| `EXTERNAL_EXPORT`                    | `OFF`                  | Windows x64, Linux, macOS: remove the installed files that itom does not need;               |
 |                                      |                        | target `external_export` packs `3rdParty/<platform>` into one archive, see [Export](#export) |
 | `EXTERNAL_DOWNLOAD_PREBUILT`         | `ON`                   | download the prebuilt externals of this platform instead of building them,                   |
 |                                      |                        | if available and `3rdParty/<platform>` does not exist yet,                                   |
@@ -162,7 +166,7 @@ Qt (including QtWebEngine) is always built first; the other externals wait for i
 
 #### Export ####
 
-With `-DEXTERNAL_EXPORT=ON` (Windows x64 and macOS), the installed externals can be passed to
+With `-DEXTERNAL_EXPORT=ON` (Windows x64, Linux and macOS), the installed externals can be passed to
 other developers, so that they do not have to build them themselves:
 
 1. Every external project removes the files of its installation that are neither needed
@@ -185,6 +189,18 @@ other developers, so that they do not have to build them themselves:
    dependencies and rpaths into it `@loader_path/<relative path>`; changed files are signed
    again (ad hoc). Dependencies outside the installation that are not part of macOS (e.g.
    a library of Homebrew) are reported.
+
+   Linux: the ELF files are already relocatable (step `relocate`, `$ORIGIN`). Before
+   packing, `script/external_check_elf.cmake` checks that they find their dependencies
+   without `LD_LIBRARY_PATH`, warns about libraries of the system that are used instead of
+   the same library of the installation (missing RUNPATH), and lists the Ubuntu packages of
+   the needed system libraries (see [Prebuilt externals on Ubuntu](#prebuilt-externals-on-ubuntu)).
+   Build the externals for the export in Release (`-DCMAKE_BUILD_TYPE=Release`; on Linux, the
+   externals are built with the build type of itomProject, Debug builds with debug
+   information are several GB larger).
+
+   macOS and Linux: with `EXTERNAL_EXPORT`, FFmpeg is built under the LGPL (without x264,
+   x265 and `--enable-nonfree`, only shared libraries), since the archive is distributed.
 
 Both steps are also available as scripts, e.g. for an existing `3rdParty` folder:
 
@@ -217,9 +233,13 @@ another version.
 - The download is only done if `3rdParty/<platform>` does not exist or is empty; installed
   externals are never overwritten. Delete or rename the folder to download them again.
 - Prebuilt externals are published for Windows 11 x64 (`Win11x64`) and macOS 14.4 or
-  newer, arm64 and x86_64 (`macOS14universal`).
-- If no archive exists (e.g. on Linux or for a tag without prebuilt externals) or the
-  download fails, the externals are built as before.
+  newer, arm64 and x86_64 (`macOS14universal`). Archives for Linux (e.g. Ubuntu 26.04
+  x86_64, `Ubuntu2604`) are created in the same way (see
+  [Prebuilt externals on Ubuntu](#prebuilt-externals-on-ubuntu)). On Linux, the platform
+  name contains the distribution and its version, so the archive is only used on the same
+  release (e.g. not on Ubuntu 24.04 or Debian).
+- If no archive exists (e.g. on another Linux distribution or for a tag without prebuilt
+  externals) or the download fails, the externals are built as before.
 - `<tag>` is the latest Git tag of this repository (`git describe --tags --abbrev=0`), or
   `EXTERNAL_PREBUILT_TAG`. `-DEXTERNAL_DOWNLOAD_PREBUILT=OFF` never downloads.
 - If `Python3_EXECUTABLE` is not set, the installed (e.g. downloaded) Python is also the
@@ -417,7 +437,8 @@ directory belongs to root.
         libxcomposite-dev libxdamage-dev libxrandr-dev libxtst-dev libxss-dev libasound2-dev \
         libpulse-dev libcups2-dev libpci-dev libxcb-dri3-dev libxcursor-dev
 
-    # FFTW (generation of the codelets with OCaml)
+    # FFTW (generation of the codelets with OCaml), optional: without these packages,
+    # OCaml is built from source
     sudo apt install -y ocaml-nox ocamlbuild ocaml-findlib libnum-ocaml-dev
 
 The same list is used by `script/build_externals_ubuntu.sh`; keep both in sync.
@@ -428,7 +449,8 @@ On Linux, FFmpeg and GStreamer are the video I/O backends of OpenCV: FFmpeg for 
 and writing video files and streams, GStreamer for GStreamer pipelines (e.g. network
 streams and V4L2 cameras). Both are found by OpenCV via pkg-config.
 
-* FFmpeg is built from source (with x264 and x265).
+* FFmpeg is built from source (with x264 and x265; with `EXTERNAL_EXPORT` under the LGPL
+  without them, see [Export](#export)).
 * GStreamer is built from source with meson as minimal build for OpenCV (core,
   gst-plugins-base and some gst-plugins-good plugins), without optional third party
   libraries. Alternatively, the distribution packages are used if they are installed
@@ -437,6 +459,24 @@ streams and V4L2 cameras). Both are found by OpenCV via pkg-config.
 * GLib (needed by GStreamer) is taken from the system (`libglib2.0-dev`); it is only
   built from source if it is missing.
 
+
+#### Prebuilt externals on Ubuntu ####
+
+The archive `itom-3rdParty-<tag>-Ubuntu2604.tar.xz` is created like on Windows and macOS
+(see [Export](#export)), in Release and with a separate build directory and install root,
+so that it does not contain externals of a Debug build:
+
+    cd itomProject
+    external/script/build_externals_ubuntu.sh -b build_release -t Release \
+        -DEXTERNAL_EXPORT=ON -DEXTERNAL_DOWNLOAD_PREBUILT=OFF \
+        -DEXTERNAL_INSTALL_ROOT=$PWD/build_release/3rdParty
+    cmake --build build_release --target external_export
+
+The archive and its `.sha256` file (in `build_release/3rdParty`) are uploaded as assets of
+the GitHub release `<tag>`. The build log of `external_export` lists the Ubuntu packages of
+the system libraries that the externals need at runtime. They are part of the
+[required packages](#required-packages) (as dependencies of the `-dev` packages), which are
+also needed to build itom with the downloaded externals.
 
 ### Building on macOS ###
 
