@@ -18,7 +18,7 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v1.0.13 (2013-07-23),
+# Versions of the external dependencies of the itom release v1.0.14 (2013-09-02),
 # Windows x64 setup, compiled with Visual Studio 2010 (vc100).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
