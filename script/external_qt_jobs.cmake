@@ -39,6 +39,27 @@ endif()
 
 cmake_host_system_information(RESULT _avail QUERY AVAILABLE_PHYSICAL_MEMORY)
 cmake_host_system_information(RESULT _total QUERY TOTAL_PHYSICAL_MEMORY)
+# macOS: AVAILABLE_PHYSICAL_MEMORY only counts the free pages. macOS keeps most of the
+# unused RAM as inactive (file cache) pages, which are released on demand, so the
+# result would mostly be 1 job. Count the free, inactive, speculative and purgeable
+# pages of vm_stat instead.
+if(CMAKE_HOST_APPLE)
+  execute_process(COMMAND vm_stat OUTPUT_VARIABLE _vm_stat RESULT_VARIABLE _vm_result
+    ERROR_QUIET)
+  if(_vm_result EQUAL 0 AND _vm_stat MATCHES "page size of ([0-9]+) bytes")
+    set(_page_size ${CMAKE_MATCH_1})
+    set(_pages 0)
+    foreach(_kind free inactive speculative purgeable)
+      if(_vm_stat MATCHES "Pages ${_kind}: *([0-9]+)")
+        math(EXPR _pages "${_pages} + ${CMAKE_MATCH_1}")
+      endif()
+    endforeach()
+    math(EXPR _vm_avail "${_pages} / 1024 * ${_page_size} / 1024")
+    if(_vm_avail GREATER _avail)
+      set(_avail ${_vm_avail})
+    endif()
+  endif()
+endif()
 if(JOBS)
   set(_jobs ${JOBS})
   set(_reason "set explicitly")
