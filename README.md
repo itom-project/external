@@ -101,6 +101,43 @@ of the public [EMVA GenICam package](https://www.emva.org/standards-technology/g
 are downloaded and extracted (package 2026.07, GenApi 3.5.1; `EXTERNAL_VERSION_GENICAM`
 and `EXTERNAL_VERSION_GENAPI` in `cmake/external_versions.cmake`).
 
+### Versions of itom v5.0.0-dev ###
+
+The tag `v5.0.0-dev` marks the externals of the current development version of **itom**.
+They are defined in `cmake/external_versions.cmake`:
+
+| Dependency  | Version                | Platforms    | Git tag                                                    |
+| ----------- | ---------------------- | ------------ | ---------------------------------------------------------- |
+| Python      | 3.13.8                 | all          | `v3.13.8` of https://github.com/python/cpython             |
+| Qt          | 6.12.0                 | all          | `v6.12.0` of https://github.com/qt/qt5                     |
+| QtWebEngine | 6.140.0                | all          | `v6.140.0` of https://github.com/qt/qtwebengine            |
+| OpenCV      | 5.1.0                  | all          | `5.1.0` of https://github.com/opencv/opencv                |
+| Boost       | 1.91.0                 | all          | `boost-1.91.0` of https://github.com/boostorg/boost        |
+| Eigen       | 3.4.0                  | all          | `3.4.0` of https://gitlab.com/libeigen/eigen               |
+| FLANN       | 1.9.2                  | all          | `1.9.2` of https://github.com/flann-lib/flann              |
+| Qhull       | 8.0.2                  | all          | `v8.0.2` of https://github.com/qhull/qhull                 |
+| VTK         | 9.5.2                  | all          | `v9.5.2` of https://gitlab.kitware.com/vtk/vtk             |
+| PCL         | 1.15.1                 | all          | `pcl-1.15.1` of https://github.com/PointCloudLibrary/pcl   |
+| GLEW        | 2.2.0                  | all          | release `glew-2.2.0` of https://github.com/nigels-com/glew |
+| FFTW        | 3.3.11                 | all          | `fftw-3.3.11` of https://github.com/FFTW/fftw3             |
+| libusb      | 1.0.30                 | all          | `v1.0.30-0` of https://github.com/libusb/libusb-cmake      |
+| libptp2     | 1.2.0                  | all          | commit `44e8ca6` of https://github.com/emsi/libptp2        |
+| GenICam     | 2026.07 (GenApi 3.5.1) | all          | – (package of the EMVA)                                    |
+| vcpkg       | 2025.12.12             | Windows      | `2025.12.12` of https://github.com/microsoft/vcpkg         |
+| FFmpeg      | 5.1.4                  | Linux, macOS | `n5.1.4` of https://github.com/FFmpeg/FFmpeg               |
+| GStreamer   | 1.22.12                | Linux, macOS | `1.22.12` of https://github.com/GStreamer/gstreamer        |
+| GLib        | 2.86.5                 | Linux, macOS | `2.86.5` of https://gitlab.gnome.org/GNOME/glib            |
+| lz4         | 1.10.0                 | macOS        | `v1.10.0` of https://github.com/lz4/lz4                    |
+| xz          | 5.8.5                  | macOS        | `v5.8.5` of https://github.com/tukaani-project/xz          |
+| OpenSSL     | 3.5.10                 | macOS        | `openssl-3.5.10` of https://github.com/openssl/openssl     |
+
+NumPy and the other Python packages (`EXTERNAL_PYTHON_PIP_PACKAGES`) have no fixed version:
+pip installs the latest ones when Python is built. On Linux and macOS, OCaml 5.5.2, findlib
+1.9.8, ocamlbuild 0.16.1 and num 1.6 are only used to build FFTW.
+
+The versions of the itom releases v1.0.11 to v4.3.0 are documented in the same way in the
+commits with the tags of these releases, e.g. `git show v4.3.0:README.md`.
+
 ### How do I get set up? ###
 
 Clone this repository:
