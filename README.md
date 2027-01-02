@@ -1,15 +1,15 @@
-# itom-external: dependencies of itom v2.0.0 #
+# itom-external: dependencies of itom v2.1.0 #
 
 This commit documents the versions of the external dependencies of the **itom** release
-v2.0.0 (2015-07-22). They are defined in `cmake/external_versions.cmake`.
+v2.1.0 (2016-03-04). They are defined in `cmake/external_versions.cmake`.
 
 The release was compiled with Visual Studio 2010 (vc100). The versions apply to the Windows
 x64 setup.
 
 | Dependency    | Version | Source | Git tag                                                 |
 | ------------- | ------- | ------ | ------------------------------------------------------- |
-| Python        | 3.4.2   | setup  | `v3.4.2` of https://github.com/python/cpython           |
-| NumPy         | 1.9.2   | setup  | `v1.9.2` of https://github.com/numpy/numpy              |
+| Python        | 3.5.1   | setup  | `v3.5.1` of https://github.com/python/cpython           |
+| NumPy         | 1.10.4  | setup  | `v1.10.4` of https://github.com/numpy/numpy             |
 | Qt            | 5.3.2   | setup  | `v5.3.2` of https://github.com/qt/qt5                   |
 | QScintilla    | 2.8     | kit    | –                                                       |
 | OpenCV        | 2.4.10  | setup  | `2.4.10` of https://github.com/opencv/opencv            |
@@ -23,7 +23,7 @@ x64 setup.
 
 Source of the version:
 
-* setup: read from the files of the released setup of itom v2.0.0
+* setup: read from the files of the released setup of itom v2.1.0
 * kit: taken from `itom_development_VS2010_x64`, which was used to compile the release
 
 This commit does not contain a superbuild: the CMake files of the current externals

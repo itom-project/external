@@ -18,17 +18,17 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v2.0.0 (2015-07-22),
+# Versions of the external dependencies of the itom release v2.1.0 (2016-03-04),
 # Windows x64 setup, compiled with Visual Studio 2010 (vc100).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
 # (itom_development_VS2010_x64).
 
 # Python: setup
-set(EXTERNAL_VERSION_PYTHON 3.4.2)
+set(EXTERNAL_VERSION_PYTHON 3.5.1)
 
 # NumPy: setup
-set(EXTERNAL_VERSION_NUMPY 1.9.2)
+set(EXTERNAL_VERSION_NUMPY 1.10.4)
 
 # Qt: setup
 set(EXTERNAL_VERSION_QT 5.3.2)
