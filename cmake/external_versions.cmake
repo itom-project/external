@@ -18,7 +18,7 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v3.2.0 (2019-05-28),
+# Versions of the external dependencies of the itom release v3.2.1 (2019-06-14),
 # Windows x64 setup, compiled with Visual Studio 2015 (vc140).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
