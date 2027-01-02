@@ -1,7 +1,7 @@
-# itom-external: dependencies of itom v4.2.1 #
+# itom-external: dependencies of itom v4.2.2 #
 
 This commit documents the versions of the external dependencies of the **itom** release
-v4.2.1 (2022-08-12). They are defined in `cmake/external_versions.cmake`.
+v4.2.2 (2022-09-02). They are defined in `cmake/external_versions.cmake`.
 
 The release was compiled with Visual Studio 2017 (vc141). The versions apply to the Windows
 x64 setup.
@@ -9,7 +9,7 @@ x64 setup.
 | Dependency       | Version | Source | Git tag                                                  |
 | ---------------- | ------- | ------ | -------------------------------------------------------- |
 | Python           | 3.8.10  | setup  | `v3.8.10` of https://github.com/python/cpython           |
-| NumPy            | 1.23.1  | setup  | `v1.23.1` of https://github.com/numpy/numpy              |
+| NumPy            | 1.23.2  | setup  | `v1.23.2` of https://github.com/numpy/numpy              |
 | Qt               | 5.12.6  | setup  | `v5.12.6` of https://github.com/qt/qt5                   |
 | OpenCV           | 4.2.0   | setup  | `4.2.0` of https://github.com/opencv/opencv              |
 | Boost            | 1.72.0  | kit    | `boost-1.72.0` of https://github.com/boostorg/boost      |
@@ -24,7 +24,7 @@ x64 setup.
 
 Source of the version:
 
-* setup: read from the files of the released setup of itom v4.2.1
+* setup: read from the files of the released setup of itom v4.2.2
 * kit: taken from `itom_development_VS2017_Qt5.12.6_x64`, which was used to compile the release
 
 This commit does not contain a superbuild: the CMake files of the current externals

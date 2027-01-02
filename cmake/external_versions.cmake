@@ -18,7 +18,7 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v4.2.1 (2022-08-12),
+# Versions of the external dependencies of the itom release v4.2.2 (2022-09-02),
 # Windows x64 setup, compiled with Visual Studio 2017 (vc141).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
@@ -28,7 +28,7 @@
 set(EXTERNAL_VERSION_PYTHON 3.8.10)
 
 # NumPy: setup
-set(EXTERNAL_VERSION_NUMPY 1.23.1)
+set(EXTERNAL_VERSION_NUMPY 1.23.2)
 
 # Qt: setup
 set(EXTERNAL_VERSION_QT 5.12.6)
