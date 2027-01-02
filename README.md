@@ -1,7 +1,7 @@
-# itom-external: dependencies of itom v2.2.0 #
+# itom-external: dependencies of itom v2.2.1 #
 
 This commit documents the versions of the external dependencies of the **itom** release
-v2.2.0 (2016-10-11). They are defined in `cmake/external_versions.cmake`.
+v2.2.1 (2016-10-14). They are defined in `cmake/external_versions.cmake`.
 
 The release was compiled with Visual Studio 2013 (vc120). The versions apply to the Windows
 x64 setup.
@@ -24,7 +24,7 @@ x64 setup.
 
 Source of the version:
 
-* setup: read from the files of the released setup of itom v2.2.0
+* setup: read from the files of the released setup of itom v2.2.1
 * kit: taken from `itom_development_VS2013_Qt5.6.1_x64`, which was used to compile the release
 
 This commit does not contain a superbuild: the CMake files of the current externals
