@@ -239,15 +239,30 @@ fi
 echo
 echo "=== Verifying (log: ${LOG_DIR}/verify.log)"
 cmake "${CMAKE_ARGS[@]}" > "${LOG_DIR}/verify.log" 2>&1 || true
-grep -E 'v[0-9.]+: (yes|no)$|: disabled' "${LOG_DIR}/verify.log" || true
+# status lines '<name> v<version>: <status>' of external_setup.cmake, e.g. 'yes',
+# 'yes (LGPL)', 'no' or 'installed with the license ..., built again (LGPL)'
+grep -E '^-- [^ ]+ v[0-9][0-9.]*: |: disabled' "${LOG_DIR}/verify.log" || true
 
-if grep -qE '^-- .*v[0-9.]+: no$' "${LOG_DIR}/verify.log"; then
+if grep -qE '^-- [^ ]+ v[0-9][0-9.]*: (no|.*built again.*)$' "${LOG_DIR}/verify.log"; then
     echo
     echo "Some externals are still missing, see ${LOG_DIR}/verify.log." >&2
     exit 1
 fi
 
+# install folder 3rdParty/<platform> (EXTERNAL_INSTALL_ROOT, e.g. set with
+# -DEXTERNAL_INSTALL_ROOT=..., and EXTERNAL_PLATFORM_NAME of the CMake cache)
+cache_value() {
+    sed -n "s/^$1:[A-Z]*=//p" "${BUILD_DIR}/CMakeCache.txt" 2>/dev/null | head -n 1
+}
+INSTALL_ROOT="$(cache_value EXTERNAL_INSTALL_ROOT)"
+PLATFORM_NAME="$(cache_value EXTERNAL_PLATFORM_NAME)"
+if [[ -n "${INSTALL_ROOT}" && -n "${PLATFORM_NAME}" ]]; then
+    INSTALL_PREFIX="${INSTALL_ROOT}/${PLATFORM_NAME}"
+else
+    INSTALL_PREFIX="${INSTALL_ROOT:-${SOURCE_DIR}/3rdParty}"
+fi
+
 echo
-echo "All externals are built and installed in ${SOURCE_DIR}/3rdParty."
+echo "All externals are built and installed in ${INSTALL_PREFIX}."
 echo "Before running itom, add their libraries to the library path:"
 echo "  source ${BUILD_DIR}/external/itom_external_env.sh"
