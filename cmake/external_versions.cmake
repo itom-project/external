@@ -18,29 +18,32 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v1.4.0 (2015-02-17),
+# Versions of the external dependencies of the itom release v2.0.0 (2015-07-22),
 # Windows x64 setup, compiled with Visual Studio 2010 (vc100).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
-# (PCL-1.6.0-AllInOne-msvc2010-win64).
+# (itom_development_VS2010_x64).
 
 # Python: setup
-set(EXTERNAL_VERSION_PYTHON 3.3.0)
+set(EXTERNAL_VERSION_PYTHON 3.4.2)
 
 # NumPy: setup
-set(EXTERNAL_VERSION_NUMPY 1.8.1)
+set(EXTERNAL_VERSION_NUMPY 1.9.2)
 
 # Qt: setup
-set(EXTERNAL_VERSION_QT 4.8.2)
+set(EXTERNAL_VERSION_QT 5.3.2)
+
+# QScintilla: kit
+set(EXTERNAL_VERSION_QSCINTILLA 2.8)
 
 # OpenCV: setup
-set(EXTERNAL_VERSION_OPENCV 2.4.6)
+set(EXTERNAL_VERSION_OPENCV 2.4.10)
 
-# Boost: kit
-set(EXTERNAL_VERSION_BOOST 1.49.0)
+# Boost: setup
+set(EXTERNAL_VERSION_BOOST 1.57.0)
 
 # Eigen: kit
-set(EXTERNAL_VERSION_EIGEN 3.0.3)
+set(EXTERNAL_VERSION_EIGEN 3.0.5)
 
 # FLANN: kit; the git repository of FLANN has no tag for 1.7.1
 set(EXTERNAL_VERSION_FLANN 1.7.1)
@@ -49,13 +52,13 @@ set(EXTERNAL_VERSION_FLANN 1.7.1)
 set(EXTERNAL_VERSION_QHULL 6.2.0)
 set(EXTERNAL_TAG_QHULL 2011.1)
 
-# VTK: kit
-set(EXTERNAL_VERSION_VTK 5.8.0)
+# VTK: setup
+set(EXTERNAL_VERSION_VTK 6.1.0)
 
-# PCL: setup
-set(EXTERNAL_VERSION_PCL 1.6.0)
+# PCL: kit; development version before the release of PCL 1.8.0 (the kit is older than the release)
+set(EXTERNAL_VERSION_PCL 1.8.0)
 
-# GLEW: setup
-set(EXTERNAL_VERSION_GLEW 1.9.0)
+# FFTW (double): setup
+set(EXTERNAL_VERSION_FFTW 3.3.3)
 
-# QScintilla: used by this release, version not known
+# libusb: used by the plugin LibUSB, version not known
