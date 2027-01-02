@@ -1,30 +1,31 @@
-# itom-external: dependencies of itom v2.1.0 #
+# itom-external: dependencies of itom v2.2.0 #
 
 This commit documents the versions of the external dependencies of the **itom** release
-v2.1.0 (2016-03-04). They are defined in `cmake/external_versions.cmake`.
+v2.2.0 (2016-10-11). They are defined in `cmake/external_versions.cmake`.
 
-The release was compiled with Visual Studio 2010 (vc100). The versions apply to the Windows
+The release was compiled with Visual Studio 2013 (vc120). The versions apply to the Windows
 x64 setup.
 
 | Dependency    | Version | Source | Git tag                                                 |
 | ------------- | ------- | ------ | ------------------------------------------------------- |
 | Python        | 3.5.1   | setup  | `v3.5.1` of https://github.com/python/cpython           |
-| NumPy         | 1.10.4  | setup  | `v1.10.4` of https://github.com/numpy/numpy             |
-| Qt            | 5.3.2   | setup  | `v5.3.2` of https://github.com/qt/qt5                   |
-| QScintilla    | 2.8     | kit    | –                                                       |
-| OpenCV        | 2.4.10  | setup  | `2.4.10` of https://github.com/opencv/opencv            |
-| Boost         | 1.57.0  | setup  | `boost-1.57.0` of https://github.com/boostorg/boost     |
-| Eigen         | 3.0.5   | kit    | `3.0.5` of https://gitlab.com/libeigen/eigen            |
+| NumPy         | 1.11.1  | setup  | `v1.11.1` of https://github.com/numpy/numpy             |
+| Qt            | 5.6.1   | setup  | `v5.6.1-1` of https://github.com/qt/qt5                 |
+| QScintilla    | 2.9.1   | kit    | –                                                       |
+| OpenCV        | 3.1.0   | setup  | `3.1.0` of https://github.com/opencv/opencv             |
+| Boost         | 1.60.0  | setup  | `boost-1.60.0` of https://github.com/boostorg/boost     |
+| Eigen         | 3.2.7   | kit    | `3.2.7` of https://gitlab.com/libeigen/eigen            |
 | FLANN         | 1.7.1   | kit    | –                                                       |
-| Qhull         | 6.2.0   | kit    | `2011.1` of https://github.com/qhull/qhull              |
-| VTK           | 6.1.0   | setup  | `v6.1.0` of https://gitlab.kitware.com/vtk/vtk          |
+| Qhull         | 7.2.0   | kit    | `2015.2` of https://github.com/qhull/qhull              |
+| VTK           | 7.0.0   | setup  | `v7.0.0` of https://gitlab.kitware.com/vtk/vtk          |
 | PCL           | 1.8.0   | kit    | `pcl-1.8.0` of https://github.com/PointCloudLibrary/pcl |
-| FFTW (double) | 3.3.3   | setup  | `fftw-3.3.3` of https://github.com/FFTW/fftw3           |
+| GLEW          | 1.13.0  | kit    | `glew-1.13.0` of https://github.com/nigels-com/glew     |
+| FFTW (double) | 3.3.5   | setup  | `fftw-3.3.5` of https://github.com/FFTW/fftw3           |
 
 Source of the version:
 
-* setup: read from the files of the released setup of itom v2.1.0
-* kit: taken from `itom_development_VS2010_x64`, which was used to compile the release
+* setup: read from the files of the released setup of itom v2.2.0
+* kit: taken from `itom_development_VS2013_Qt5.6.1_x64`, which was used to compile the release
 
 This commit does not contain a superbuild: the CMake files of the current externals
 support neither these versions nor the compiler used at that time.

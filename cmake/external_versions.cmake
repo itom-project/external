@@ -18,47 +18,50 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v2.1.0 (2016-03-04),
-# Windows x64 setup, compiled with Visual Studio 2010 (vc100).
+# Versions of the external dependencies of the itom release v2.2.0 (2016-10-11),
+# Windows x64 setup, compiled with Visual Studio 2013 (vc120).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
-# (itom_development_VS2010_x64).
+# (itom_development_VS2013_Qt5.6.1_x64).
 
 # Python: setup
 set(EXTERNAL_VERSION_PYTHON 3.5.1)
 
 # NumPy: setup
-set(EXTERNAL_VERSION_NUMPY 1.10.4)
+set(EXTERNAL_VERSION_NUMPY 1.11.1)
 
-# Qt: setup
-set(EXTERNAL_VERSION_QT 5.3.2)
+# Qt: setup; Qt 5.6.1-1
+set(EXTERNAL_VERSION_QT 5.6.1)
+set(EXTERNAL_TAG_QT v5.6.1-1)
 
 # QScintilla: kit
-set(EXTERNAL_VERSION_QSCINTILLA 2.8)
+set(EXTERNAL_VERSION_QSCINTILLA 2.9.1)
 
 # OpenCV: setup
-set(EXTERNAL_VERSION_OPENCV 2.4.10)
+set(EXTERNAL_VERSION_OPENCV 3.1.0)
 
 # Boost: setup
-set(EXTERNAL_VERSION_BOOST 1.57.0)
+set(EXTERNAL_VERSION_BOOST 1.60.0)
 
 # Eigen: kit
-set(EXTERNAL_VERSION_EIGEN 3.0.5)
+set(EXTERNAL_VERSION_EIGEN 3.2.7)
 
 # FLANN: kit; the git repository of FLANN has no tag for 1.7.1
 set(EXTERNAL_VERSION_FLANN 1.7.1)
 
-# Qhull: kit; Qhull release 2011.1
-set(EXTERNAL_VERSION_QHULL 6.2.0)
-set(EXTERNAL_TAG_QHULL 2011.1)
+# Qhull: kit; Qhull release 2015.2
+set(EXTERNAL_VERSION_QHULL 7.2.0)
 
 # VTK: setup
-set(EXTERNAL_VERSION_VTK 6.1.0)
+set(EXTERNAL_VERSION_VTK 7.0.0)
 
-# PCL: kit; development version before the release of PCL 1.8.0 (the kit is older than the release)
+# PCL: kit
 set(EXTERNAL_VERSION_PCL 1.8.0)
 
+# GLEW: kit
+set(EXTERNAL_VERSION_GLEW 1.13.0)
+
 # FFTW (double): setup
-set(EXTERNAL_VERSION_FFTW 3.3.3)
+set(EXTERNAL_VERSION_FFTW 3.3.5)
 
 # libusb: used by the plugin LibUSB, version not known
