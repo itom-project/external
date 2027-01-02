@@ -68,7 +68,6 @@ macro(compile_libusb)
             -DBUILD_SHARED_LIBS:BOOL=ON
             -DLIBUSB_BUILD_SHARED_LIBS:BOOL=ON
             -DCMAKE_INSTALL_PREFIX=${EXTERNAL_INSTALL_DIR_LIBUSB}
-    TEST_COMMAND ""
   )
   external_add_cleanup_step(${proj})
   add_to_env(${EXTERNAL_INSTALL_NAME_LIBUSB}/lib)
