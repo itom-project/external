@@ -18,7 +18,7 @@
 # You should have received a copy of the GNU Library General Public License
 # along with itom. If not, see <http://www.gnu.org/licenses/>.
 
-# Versions of the external dependencies of the itom release v1.0.12 (2013-06-07),
+# Versions of the external dependencies of the itom release v1.0.13 (2013-07-23),
 # Windows x64 setup, compiled with Visual Studio 2010 (vc100).
 # "setup": read from the files of the released setup,
 # "kit": taken from the development kit used for the release
@@ -34,7 +34,7 @@ set(EXTERNAL_VERSION_NUMPY 1.7.1rc1)
 set(EXTERNAL_VERSION_QT 4.8.2)
 
 # OpenCV: setup
-set(EXTERNAL_VERSION_OPENCV 2.3.0)
+set(EXTERNAL_VERSION_OPENCV 2.4.6)
 
 # Boost: kit
 set(EXTERNAL_VERSION_BOOST 1.49.0)
