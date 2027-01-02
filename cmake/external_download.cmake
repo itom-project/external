@@ -157,7 +157,7 @@ function(_external_download_prebuilt)
     find_package(Git QUIET)
     if(GIT_FOUND)
       execute_process(
-        COMMAND "${GIT_EXECUTABLE}" describe --tags --abbrev=0
+        COMMAND "${GIT_EXECUTABLE}" describe --tags --abbrev=0 --first-parent
         WORKING_DIRECTORY "${_EXTERNAL_DOWNLOAD_LIST_DIR}"
         RESULT_VARIABLE _result
         OUTPUT_VARIABLE _tag

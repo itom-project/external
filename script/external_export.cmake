@@ -78,7 +78,7 @@ if(NOT ARCHIVE)
     find_package(Git QUIET)
     if(GIT_FOUND)
       execute_process(
-        COMMAND "${GIT_EXECUTABLE}" describe --tags --abbrev=0
+        COMMAND "${GIT_EXECUTABLE}" describe --tags --abbrev=0 --first-parent
         WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}"
         RESULT_VARIABLE _result
         OUTPUT_VARIABLE GIT_TAG

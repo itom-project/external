@@ -242,7 +242,7 @@ another version.
   release (e.g. not on Ubuntu 24.04 or Debian).
 - If no archive exists (e.g. on another Linux distribution or for a tag without prebuilt
   externals) or the download fails, the externals are built as before.
-- `<tag>` is the latest Git tag of this repository (`git describe --tags --abbrev=0`), or
+- `<tag>` is the latest Git tag of this repository (`git describe --tags --abbrev=0 --first-parent`), or
   `EXTERNAL_PREBUILT_TAG`. `-DEXTERNAL_DOWNLOAD_PREBUILT=OFF` never downloads.
 - If `Python3_EXECUTABLE` is not set, the installed (e.g. downloaded) Python is also the
   Python interpreter of the external build, so no separate Python installation is needed.
